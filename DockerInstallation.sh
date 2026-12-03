@@ -987,18 +987,7 @@ function choose_mirrors() {
             labels+=("${label}")
         done
         display_values=("__AUTO_DETECT_TAG__" "${values[@]}")
-        display_labels=("$(msg "interaction.source.autoDetect")")
-        local display_value display_label
-        for ((i = 1; i < ${#display_values[@]}; i++)); do
-            display_value="${display_values[i]}"
-            display_label="${labels[$((i - 1))]}"
-            if [[ -z "${display_label}" ]]; then
-                display_label="${display_value}"
-            else
-                display_label="${display_label} (${display_value})"
-            fi
-            display_labels+=("${display_label}")
-        done
+        display_labels=("$(msg "interaction.source.autoDetect")" "${labels[@]}")
         local selected_value selected_label
         if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
             interactive_select_list "display_values" "\n ${BOLD}${prompt}${PLAIN}\n" "display_labels"
@@ -1087,6 +1076,7 @@ function choose_mirrors() {
     local -a mirror_list_labels=()
     local label_msg_index label_msg_content
     if [[ -z "${SOURCE}" ]] && [[ "${ONLY_REGISTRY}" != "true" ]]; then
+        mirror_list_name="mirror_list_docker_ce"
         select_from_mirror_list "mirror_list_docker_ce" "mirrors.dockerCE" "$(msg "interaction.source.dockerCE.select")" 39 "SOURCE" "Docker CE: " "$(msg "interaction.source.dockerCE.selectAndInput")"
     fi
 
@@ -2329,24 +2319,6 @@ function msg() {
     echo "${text}"
 }
 
-## 检测是否运行在本地虚拟控制台（TTY）
-# 本地虚拟控制台通常无法渲染中文字体，因此需要与伪终端（PTY，如 SSH、终端模拟器）区分开
-function is_local_tty() {
-    local tty_path
-    tty_path="$(tty 2>/dev/null)" || return 1
-    [[ "${tty_path}" =~ ^/dev/(tty[0-9]+|console)$ ]]
-}
-
-## 获取启动时的默认显示语言
-# 在本地虚拟控制台（TTY）中自动使用英文，其余环境使用默认语言
-function get_startup_language() {
-    if is_local_tty; then
-        echo 'en'
-    else
-        echo "${MESSAGE_LANG_DEFAULT}"
-    fi
-}
-
 function init_msg_pack() {
     function load_pack() {
         local func_name="${1}"
@@ -2838,6 +2810,6 @@ Issue Report {}'
     )
 }
 
-init_msg_pack "$(get_startup_language)"
+init_msg_pack
 handle_command_options "$@"
 main
