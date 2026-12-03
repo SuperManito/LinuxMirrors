@@ -1,3 +1,8 @@
+2026-12-03
+
+* 適配 Fedora 45 作業系統（GPG 金鑰路徑遷移、Docker 腳本改用 DNF5）
+* 最佳化本地控制台 TTY 判定並自動使用英文顯示，新增語言切換提示 [#159](https://github.com/SuperManito/LinuxMirrors/pull/159)
+
 2026-06-16
 
 * 新增適配 Void Linux 作業系統 [#bdb1142](https://github.com/SuperManito/LinuxMirrors/commit/bdb11426c62aa6e7f10ad44ae76bd9f7458bed6b)

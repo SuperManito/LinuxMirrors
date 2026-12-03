@@ -1,3 +1,8 @@
+2026-12-03
+
+* Added support for Fedora 45 (GPG key path migration, Docker script now uses DNF5)
+* Improved local console TTY detection with automatic English display, plus a language switch hint [#159](https://github.com/SuperManito/LinuxMirrors/pull/159)
+
 2026-06-16
 
 * Added support for Void Linux [#bdb1142](https://github.com/SuperManito/LinuxMirrors/commit/bdb11426c62aa6e7f10ad44ae76bd9f7458bed6b)

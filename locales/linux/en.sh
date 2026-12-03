@@ -2,6 +2,7 @@ MESSAGE_CONTENTS=(
     ['start.welcome']='  GNU/Linux mirror switching script'
     ['start.runtimeEnv']='Runtime Env'
     ['start.dateTime']='System Time'
+    ['start.switchLanguage']='Tip: English is used automatically on the local console. Use --zh to switch to Chinese.'
     ['end.moreInfo']='Script execution completed, visit our website for more tutorials'
     ['end.sponsorAds']='[Sponsor Ads]'
     ['error.cmd.options.needConfirm']='Please confirm and re-enter'

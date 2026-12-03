@@ -2,6 +2,7 @@ MESSAGE_CONTENTS=(
     ['start.welcome']='欢迎使用 GNU/Linux 更换系统软件源脚本'
     ['start.runtimeEnv']='运行环境'
     ['start.dateTime']='系统时间'
+    ['start.switchLanguage']='提示：当前处于本地控制台，已自动使用英文显示；如需中文请加 --zh 参数'
     ['end.moreInfo']='脚本运行完毕，更多使用教程详见官网'
     ['end.sponsorAds']='【赞助商广告】'
     ['error.cmd.options.needConfirm']='请确认后重新输入'

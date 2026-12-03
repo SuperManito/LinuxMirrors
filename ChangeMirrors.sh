@@ -581,6 +581,7 @@ function handle_command_options() {
             ;;
         ## Locale
         --lang)
+            LANGUAGE_EXPLICIT="true"
             if [ "$2" ]; then
                 local lang_norm="${2//_/-}"
                 lang_norm="${lang_norm,,}"
@@ -610,12 +611,15 @@ function handle_command_options() {
             fi
             ;;
         --zh | --zh-[Cc][Nn])
+            LANGUAGE_EXPLICIT="true"
             init_msg_pack "zh-hans"
             ;;
         --en | --en-[Uu][Ss])
+            LANGUAGE_EXPLICIT="true"
             init_msg_pack "en"
             ;;
         --zh-[Hh]an[st])
+            LANGUAGE_EXPLICIT="true"
             init_msg_pack "$1"
             ;;
         ## 清除屏幕上的所有内容
@@ -683,6 +687,9 @@ function run_start() {
     echo -e ''
     echo -e "$(msg "start.runtimeEnv") ${BLUE}${system_name} ${arch}${PLAIN}"
     echo -e "$(msg "start.dateTime") ${BLUE}${date_time} ${time_zone}${PLAIN}"
+    if [[ "${STARTUP_LANGUAGE_AUTO_EN}" == "true" && "${LANGUAGE_EXPLICIT}" != "true" ]]; then
+        echo -e "$(msg "start.switchLanguage")"
+    fi
     sleep 1 >/dev/null 2>&1
 }
 
@@ -8257,16 +8264,23 @@ function msg() {
     echo "${text}"
 }
 
-## 检测是否运行在本地虚拟控制台（TTY）
-# 本地虚拟控制台通常无法渲染中文字体，因此需要与伪终端（PTY，如 SSH、终端模拟器）区分开
+## 检测是否运行在本地控制台（TTY / 串口控制台）
+# 通过标准错误输出、标准输入及控制终端综合判断：stdin 可能被重定向（如 curl ... | bash），
+# 此时 stderr 仍指向控制台，因此优先使用 /proc/self/fd/2 判断
 function is_local_tty() {
+    local -a candidates=()
     local tty_path
-    tty_path="$(tty 2>/dev/null)" || return 1
-    [[ "${tty_path}" =~ ^/dev/(tty[0-9]+|console)$ ]]
+    [[ -L /proc/self/fd/2 ]] && candidates+=("$(readlink -f /proc/self/fd/2 2>/dev/null)")
+    [[ -L /proc/self/fd/0 ]] && candidates+=("$(readlink -f /proc/self/fd/0 2>/dev/null)")
+    tty_path="$(tty 2>/dev/null </dev/tty)" && candidates+=("${tty_path}")
+    for tty_path in "${candidates[@]}"; do
+        [[ "${tty_path}" =~ ^/dev/(tty[0-9]+|ttyS[0-9]+|ttyAMA[0-9]+|ttyUSB[0-9]+|ttyACM[0-9]+|console)$ ]] && return 0
+    done
+    return 1
 }
 
 ## 获取启动时的默认显示语言
-# 在本地虚拟控制台（TTY）中自动使用英文，其余环境使用默认语言
+# 在本地控制台（TTY）中自动使用英文，其余环境使用默认语言
 function get_startup_language() {
     if is_local_tty; then
         echo 'en'
@@ -8296,6 +8310,7 @@ function msg_pack_zh_hans() {
         ['start.welcome']='欢迎使用 GNU/Linux 更换系统软件源脚本'
         ['start.runtimeEnv']='运行环境'
         ['start.dateTime']='系统时间'
+        ['start.switchLanguage']='提示：当前处于本地控制台，已自动使用英文显示；如需中文请加 --zh 参数'
         ['end.moreInfo']='脚本运行完毕，更多使用教程详见官网'
         ['end.sponsorAds']='【赞助商广告】'
         ['error.cmd.options.needConfirm']='请确认后重新输入'
@@ -8513,6 +8528,7 @@ function msg_pack_zh_hant() {
         ['start.welcome']='歡迎使用 GNU/Linux 更換系統軟體源腳本'
         ['start.runtimeEnv']='執行環境'
         ['start.dateTime']='系統時間'
+        ['start.switchLanguage']='提示：目前處於本地控制台，已自動使用英文顯示；如需中文請加 --zh 參數'
         ['end.moreInfo']='腳本執行完畢，更多使用教學詳見官網'
         ['end.sponsorAds']='【贊助商廣告】'
         ['error.cmd.options.needConfirm']='請確認後重新輸入'
@@ -8732,6 +8748,7 @@ function msg_pack_en() {
         ['start.welcome']='  GNU/Linux mirror switching script'
         ['start.runtimeEnv']='Runtime Env'
         ['start.dateTime']='System Time'
+        ['start.switchLanguage']='Tip: English is used automatically on the local console. Use --zh to switch to Chinese.'
         ['end.moreInfo']='Script execution completed, visit our website for more tutorials'
         ['end.sponsorAds']='[Sponsor Ads]'
         ['error.cmd.options.needConfirm']='Please confirm and re-enter'
@@ -8949,6 +8966,10 @@ Issue Report {}'
 
 ##############################################################################
 
+STARTUP_LANGUAGE_AUTO_EN="false"
+if is_local_tty; then
+    STARTUP_LANGUAGE_AUTO_EN="true"
+fi
 init_msg_pack "$(get_startup_language)"
 handle_command_options "$@"
 main
