@@ -21,8 +21,8 @@ mirror_list_default=(
     "mirrors.ctyun.cn"
     "mirrors.163.com"
     "mirrors.volces.com"
-    "mirrors.tuna.tsinghua.edu.cn"
     "mirrors.pku.edu.cn"
+    "mirrors.tuna.tsinghua.edu.cn"
     "mirrors.zju.edu.cn"
     "mirrors.nju.edu.cn"
     "mirror.lzu.edu.cn"
@@ -62,39 +62,39 @@ mirror_list_edu=(
 )
 # 境外以及海外地区
 mirror_list_abroad=(
-    "mirrors.xtom.hk"
     "mirror.01link.hk"
+    "mirrors.xtom.hk"
     "download.nus.edu.sg/mirror"
     "mirror.sg.gs"
     "mirrors.xtom.sg"
     "free.nchc.org.tw"
-    "mirror.ossplanet.net"
     "linux.cs.nycu.edu.tw"
+    "mirror.ossplanet.net"
     "mirror.twds.com.tw"
     "mirror.siwoo.org"
-    "ftp.kaist.ac.kr"
     "mirror.elice.io"
+    "ftp.kaist.ac.kr"
+    "mirror.hashy0917.net"
     "ftp.udx.icscoe.jp/Linux"
     "ftp.jaist.ac.jp/pub/Linux"
-    "linux2.yz.yamagata-u.ac.jp/pub/Linux"
     "mirrors.xtom.jp"
-    "mirror.hashy0917.net"
+    "linux2.yz.yamagata-u.ac.jp/pub/Linux"
     "mirrors.gbnetwork.com"
     "mirror.kku.ac.th"
     "mirror.vorboss.net"
-    "mirror.dogado.de"
-    "mirrors.xtom.de"
-    "ftp.halifax.rwth-aachen.de"
     "ftp.agdsn.de"
+    "mirror.dogado.de"
+    "ftp.halifax.rwth-aachen.de"
+    "mirrors.xtom.de"
     "mirror.in2p3.fr/pub/linux"
-    "mirrors.ircam.fr/pub"
     "eclats.crans.org"
     "ftp.crihan.fr"
-    "mirrors.xtom.nl"
+    "mirrors.ircam.fr/pub"
     "eu.edge.kernel.org"
+    "mirrors.xtom.nl"
     "mirrors.xtom.ee"
-    "mirror.netsite.dk"
     "mirrors.dotsrc.org"
+    "mirror.netsite.dk"
     "mirror.accum.se"
     "ftp.lysator.liu.se"
     "mirror.yandex.ru"
@@ -102,22 +102,22 @@ mirror_list_abroad=(
     "ftp.fi.muni.cz/pub/linux"
     "ftp.sh.cvut.cz"
     "mirror.karneval.cz/pub/linux"
+    "mirror.fcix.net"
     "mirrors.kernel.org"
     "mirrors.mit.edu"
-    "mirror.math.princeton.edu/pub"
     "ftp-chi.osuosl.org/pub"
-    "mirror.fcix.net"
-    "mirrors.xtom.com"
+    "mirror.math.princeton.edu/pub"
     "mirror.steadfast.net"
-    "mirror.it.ubc.ca"
+    "mirrors.xtom.com"
     "mirror.xenyth.net"
+    "mirror.it.ubc.ca"
     "mirrors.switch.ca"
     "mirror.pop-sc.rnp.br/mirror"
     "mirror.uepg.br"
-    "gsl-syd.mm.fcix.net"
     "mirror.aarnet.edu.au/pub"
-    "mirror.datamossa.io"
     "mirror.amaze.com.au"
+    "mirror.datamossa.io"
+    "gsl-syd.mm.fcix.net"
     "mirrors.xtom.au"
     "mirror.fsmg.org.nz"
     "mirror.liquidtelecom.com"
@@ -1196,6 +1196,61 @@ function choose_display_language() {
     init_msg_pack "${result}"
 }
 
+## 测速并自动选择最快的镜像站
+function auto_detect_fastest_mirror() {
+    local list_name="$1"
+    local -a values=()
+    eval "values=(\"\${${list_name}[@]}\")"
+    local total=${#values[@]}
+    local tmp_dir="$(mktemp -d 2>/dev/null)"
+    if [[ -z "${tmp_dir}" ]]; then
+        tmp_dir="/tmp/linuxmirrors-speed.$$"
+        mkdir -p "${tmp_dir}"
+    fi
+    local i host
+    if command_exists curl; then
+        for ((i = 0; i < total; i++)); do
+            host="${values[i]}"
+            [[ "${host}" == "__OFFICIAL_SOURCE_TAG__" || "${host}" == "__AUTO_DETECT_TAG__" ]] && continue
+            (
+                local result
+                if result="$(curl -o /dev/null -s -w '%{time_connect}' --connect-timeout 3 --max-time 5 "https://${host}" 2>/dev/null)"; then
+                    printf '%s %s\n' "$(awk -v t="${result}" 'BEGIN{printf "%d", t*1000000}')" "${i}" >"${tmp_dir}/${i}.speed"
+                fi
+            ) &
+        done
+    elif command_exists timeout; then
+        for ((i = 0; i < total; i++)); do
+            host="${values[i]}"
+            [[ "${host}" == "__OFFICIAL_SOURCE_TAG__" || "${host}" == "__AUTO_DETECT_TAG__" ]] && continue
+            (
+                local host_only="${host%%/*}" start end
+                start="$(date +%s%N)"
+                if timeout 3 bash -c "exec 3<>/dev/tcp/${host_only}/443" 2>/dev/null; then
+                    end="$(date +%s%N)"
+                    printf '%s %s\n' "$(((end - start) / 1000))" "${i}" >"${tmp_dir}/${i}.speed"
+                fi
+            ) &
+        done
+    else
+        rm -rf "${tmp_dir}"
+        return 1
+    fi
+    wait
+    local best="" best_latency="" f latency idx
+    for f in "${tmp_dir}"/*.speed; do
+        [[ -s "${f}" ]] || continue
+        read -r latency idx <"${f}"
+        if [[ -z "${best_latency}" ]] || ((latency < best_latency)); then
+            best_latency="${latency}"
+            best="${values[idx]}"
+        fi
+    done
+    rm -rf "${tmp_dir}"
+    [[ -n "${best}" ]] || return 1
+    echo "${best}"
+}
+
 ## 选择软件源
 function choose_mirrors() {
     ## 打印软件源列表
@@ -1303,57 +1358,210 @@ function choose_mirrors() {
         fi
 
         local mirror_list_name mirror_list_label_msg_prefix mirror_list_print_length
+        ## 选择软件源类别（中国 / 中国教育网 / 海外）
+        local source_category
         if [[ "${USE_ABROAD_SOURCE}" = "true" ]]; then
+            source_category="abroad"
+        elif [[ "${USE_EDU_SOURCE}" = "true" ]]; then
+            source_category="edu"
+        else
+            local -a category_keys=("china" "edu" "abroad")
+            local -a category_labels=("$(msg "interaction.source.category.china")" "$(msg "interaction.source.category.edu")" "$(msg "interaction.source.category.abroad")")
+            if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
+                echo ''
+                interactive_select_list "category_keys" "\n ${BOLD}$(msg "interaction.source.category.select")${PLAIN}\n" "category_labels"
+                source_category="${_SELECT_RESULT%%@@*}"
+            else
+                echo ''
+                local i
+                for ((i = 0; i < ${#category_keys[@]}; i++)); do
+                    echo -e " ❖  $((i + 1)). ${category_labels[$i]}"
+                done
+                local CHOICE_CATEGORY="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.category.select") [ 1-${#category_keys[@]} ]：${PLAIN}")"
+                while true; do
+                    read -rp "${CHOICE_CATEGORY}" INPUT
+                    case "${INPUT}" in
+                    [1-9])
+                        if [[ "${INPUT}" -le "${#category_keys[@]}" ]]; then
+                            source_category="${category_keys[$((INPUT - 1))]}"
+                            break
+                        fi
+                        echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
+                        ;;
+                    *)
+                        echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
+                        ;;
+                    esac
+                done
+            fi
+        fi
+        case "${source_category}" in
+        "abroad")
             mirror_list_name="mirror_list_abroad"
             mirror_list_label_msg_prefix="mirrors.abroad"
             mirror_list_print_length=56
-        elif [[ "${USE_EDU_SOURCE}" = "true" ]]; then
+            ;;
+        "edu")
             mirror_list_name="mirror_list_edu"
             mirror_list_label_msg_prefix="mirrors.edu"
             mirror_list_print_length=32
-        else
+            ;;
+        *)
             mirror_list_name="mirror_list_default"
             mirror_list_label_msg_prefix="mirrors.default"
             mirror_list_print_length=32
-        fi
+            ;;
+        esac
         local -a mirror_list_labels=()
-        local mirror_list_length=$(eval "echo \${#${mirror_list_name}[@]}")
-        local label_msg_index label_msg_content
-        for ((i = 0; i < ${mirror_list_length}; i++)); do
-            label_msg_index="${mirror_list_label_msg_prefix}.${i}"
-            label_msg_content="$(msg "${label_msg_index}")"
-            if [[ "${label_msg_content}" == "${label_msg_index}" ]]; then
-                mirror_list_labels+=("")
+        ## 海外软件源：先选择国家 / 地区
+        if [[ "${mirror_list_name}" == "mirror_list_abroad" ]]; then
+            local -a country_keys=()
+            local -a country_labels=()
+            local country_name country_seen="|"
+            local tmp_mirror tmp_label i
+            for ((i = 0; i < ${#mirror_list_abroad[@]}; i++)); do
+                tmp_label="$(msg "mirrors.abroad.${i}")"
+                tmp_mirror="${mirror_list_abroad[i]}"
+                if [[ "${tmp_mirror}" == "__OFFICIAL_SOURCE_TAG__" ]]; then
+                    continue
+                fi
+                if [[ "${tmp_label}" == *"·"* ]]; then
+                    country_name="${tmp_label##*· }"
+                    if [[ "${country_seen}" != *"|${country_name}|"* ]]; then
+                        country_seen+="${country_name}|"
+                        country_keys+=("${country_name}")
+                        country_labels+=("${country_name}")
+                    fi
+                fi
+            done
+            ## 追加「全部」选项，用于显示所有海外镜像
+            if [[ "${#country_keys[@]}" -eq 0 ]]; then
+                country_keys=("__ALL__")
+                country_labels=("$(msg "interaction.source.country.all")")
             else
-                mirror_list_labels+=("${label_msg_content}")
+                country_keys+=("__ALL__")
+                country_labels+=("$(msg "interaction.source.country.all")")
             fi
-        done
 
+            local country_key
+            if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
+                interactive_select_list "country_keys" "\n ${BOLD}$(msg "interaction.source.country.select")${PLAIN}\n" "country_labels"
+                country_key="${_SELECT_RESULT%%@@*}"
+            else
+                echo ''
+                for ((i = 0; i < ${#country_keys[@]}; i++)); do
+                    echo -e " ❖  $((i + 1)). ${country_labels[$i]}"
+                done
+                local CHOICE_COUNTRY="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.country.select") [ 1-${#country_keys[@]} ]：${PLAIN}")"
+                while true; do
+                    read -rp "${CHOICE_COUNTRY}" INPUT
+                    case "${INPUT}" in
+                    [1-9] | [1-9][0-9])
+                        if [[ "${INPUT}" -le "${#country_keys[@]}" ]]; then
+                            country_key="${country_keys[$((INPUT - 1))]}"
+                            break
+                        fi
+                        echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
+                        ;;
+                    *)
+                        echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
+                        ;;
+                    esac
+                done
+            fi
+
+            ## 按所选国家 / 地区过滤软件源列表
+            local -a mirror_list_abroad_selected=()
+            for ((i = 0; i < ${#mirror_list_abroad[@]}; i++)); do
+                tmp_label="$(msg "mirrors.abroad.${i}")"
+                tmp_mirror="${mirror_list_abroad[i]}"
+                if [[ "${tmp_mirror}" == "__OFFICIAL_SOURCE_TAG__" ]]; then
+                    continue
+                fi
+                if [[ "${country_key}" == "__ALL__" ]] || [[ "${tmp_label}" == *"·"* && "${tmp_label##*· }" == "${country_key}" ]]; then
+                    mirror_list_abroad_selected+=("${tmp_mirror}")
+                    mirror_list_labels+=("${tmp_label}")
+                fi
+            done
+            mirror_list_name="mirror_list_abroad_selected"
+            mirror_list_label_msg_prefix=""
+            mirror_list_print_length=56
+        fi
+
+        local mirror_list_length=$(eval "echo \${#${mirror_list_name}[@]}")
+        if [[ "${#mirror_list_labels[@]}" -eq 0 ]]; then
+            local label_msg_index label_msg_content
+            for ((i = 0; i < ${mirror_list_length}; i++)); do
+                label_msg_index="${mirror_list_label_msg_prefix}.${i}"
+                label_msg_content="$(msg "${label_msg_index}")"
+                if [[ "${label_msg_content}" == "${label_msg_index}" ]]; then
+                    mirror_list_labels+=("")
+                else
+                    mirror_list_labels+=("${label_msg_content}")
+                fi
+            done
+        fi
+
+        ## 构造带「自动检测」选项的显示列表，并在名称后附带镜像地址
+        local -a mirror_list_display=()
+        eval "mirror_list_display=(\"__AUTO_DETECT_TAG__\" \"\${${mirror_list_name}[@]}\")"
+        local -a mirror_list_display_labels=()
+        local display_value display_label
+        for ((i = 0; i < ${#mirror_list_display[@]}; i++)); do
+            display_value="${mirror_list_display[i]}"
+            if [[ "${display_value}" == "__AUTO_DETECT_TAG__" ]]; then
+                mirror_list_display_labels+=("$(msg "interaction.source.autoDetect")")
+                continue
+            fi
+            display_label="${mirror_list_labels[$((i - 1))]}"
+            if [[ -z "${display_label}" ]]; then
+                display_label="${display_value}"
+            elif [[ "${display_value}" != "__OFFICIAL_SOURCE_TAG__" ]]; then
+                display_label="${display_label} (${display_value})"
+            fi
+            mirror_list_display_labels+=("${display_label}")
+        done
+        local selected_value selected_label
         if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
-            interactive_select_list "${mirror_list_name}" "\n ${BOLD}$(msg "interaction.source.select")${PLAIN}\n" "mirror_list_labels"
-            SOURCE="${_SELECT_RESULT%%@@*}"
-            echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${_SELECT_RESULT#*@@}${PLAIN}" | sed "s| · |-|g"
+            interactive_select_list "mirror_list_display" "\n ${BOLD}$(msg "interaction.source.select")${PLAIN}\n" "mirror_list_display_labels"
+            selected_value="${_SELECT_RESULT%%@@*}"
+            selected_label="${_SELECT_RESULT#*@@}"
         else
             echo ''
-            print_mirrors_list "${mirror_list_name}" "${mirror_list_print_length}" "mirror_list_labels"
-            local CHOICE="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.selectAndInput") [ 1-$(eval echo \${#${mirror_list_name}[@]}) ]：${PLAIN}")"
+            print_mirrors_list "mirror_list_display" "${mirror_list_print_length}" "mirror_list_display_labels"
+            local CHOICE="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.selectAndInput") [ 1-${#mirror_list_display[@]} ]：${PLAIN}")"
             while true; do
                 read -rp "${CHOICE}" INPUT
                 case "${INPUT}" in
                 [1-9] | [1-9][0-9] | [1-9][0-9][0-9])
-                    local tmp_result="$(eval echo \${${mirror_list_name}[$((INPUT - 1))]})"
-                    if [[ -z "${tmp_result}" ]]; then
-                        echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
-                    else
-                        SOURCE="${tmp_result}"
+                    if [[ "${INPUT}" -le "${#mirror_list_display[@]}" ]]; then
+                        selected_value="${mirror_list_display[$((INPUT - 1))]}"
+                        selected_label="${mirror_list_display_labels[$((INPUT - 1))]}"
                         break
                     fi
+                    echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
                     ;;
                 *)
                     echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
                     ;;
                 esac
             done
+        fi
+
+        if [[ "${selected_value}" == "__AUTO_DETECT_TAG__" ]]; then
+            echo -e "\n${WORKING} $(msg "autoDetect.running")"
+            SOURCE="$(auto_detect_fastest_mirror "${mirror_list_name}")"
+            if [[ -z "${SOURCE}" ]]; then
+                SOURCE="${mirror_list_display[1]}"
+                echo -e "\n$WARN $(msg "autoDetect.failed" "${SOURCE}")"
+            else
+                echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${SOURCE}${PLAIN}"
+            fi
+        else
+            SOURCE="${selected_value}"
+            if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
+                echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${selected_label}${PLAIN}" | sed "s| · |-|g"
+            fi
         fi
 
         ## 使用官方源
@@ -1688,6 +1896,12 @@ function remove_original_mirrors() {
                     $File_AptSourceList
             fi
         fi
+        ## 禁用 cdrom 安装介质软件源，避免 apt 更新时报错
+        local apt_source_file
+        for apt_source_file in "${File_AptSourceList}" "${Dir_AptAdditionalSources}"/*.list; do
+            [ -s "${apt_source_file}" ] || continue
+            sed -i -E 's|^([[:space:]]*deb([[:space:]]+\[[^]]*\])?[[:space:]]+cdrom:)|#\1|' "${apt_source_file}"
+        done
         # Armbian
         [ -f "${File_ArmbianRelease}" ] && clear_file $File_ArmbianSourceList
         # Proxmox VE
@@ -6545,6 +6759,10 @@ function gen_repo_files_Fedora() {
     local __n1="${_n}Fedora $_rv - "
     local __n2="${_n}Fedora Modular $_rv - "
     local __k="${_gk}${_pki}fedora-$_rv-$_ba"
+    ## 自 Fedora 45 起 GPG 密钥文件迁移至 /usr/share/pki/rpm-gpg
+    if [[ $1 -ge 45 ]]; then
+        __k="${_gk}file:///usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-$_rv-$_ba"
+    fi
     local __f="&arch=$_ba"
     _w fedora.repo <<EOF
 [fedora]
@@ -8253,6 +8471,24 @@ function msg() {
     echo "${text}"
 }
 
+## 检测是否运行在本地虚拟控制台（TTY）
+# 本地虚拟控制台通常无法渲染中文字体，因此需要与伪终端（PTY，如 SSH、终端模拟器）区分开
+function is_local_tty() {
+    local tty_path
+    tty_path="$(tty 2>/dev/null)" || return 1
+    [[ "${tty_path}" =~ ^/dev/(tty[0-9]+|console)$ ]]
+}
+
+## 获取启动时的默认显示语言
+# 在本地虚拟控制台（TTY）中自动使用英文，其余环境使用默认语言
+function get_startup_language() {
+    if is_local_tty; then
+        echo 'en'
+    else
+        echo "${MESSAGE_LANG_DEFAULT}"
+    fi
+}
+
 function init_msg_pack() {
     function load_pack() {
         local func_name="${1}"
@@ -8313,6 +8549,15 @@ function msg_pack_zh_hans() {
         ['interaction.source.type.public']='公网'
         ['interaction.source.type.intranet']='内网'
         ['interaction.source.type.select']='请选择软件源的网络地址(访问方式)：'
+        ['interaction.source.category.select']='请选择软件源类别：'
+        ['interaction.source.category.china']='中国'
+        ['interaction.source.category.edu']='中国教育网'
+        ['interaction.source.category.abroad']='海外'
+        ['interaction.source.country.select']='请选择软件源所在国家 / 地区：'
+        ['interaction.source.country.all']='全部'
+        ['interaction.source.autoDetect']='自动检测'
+        ['autoDetect.running']='正在检测镜像站速度，请稍候...'
+        ['autoDetect.failed']='自动检测未找到可用镜像，已回退至 {}'
         ['interaction.source.type.usePublicAddress']='默认使用软件源的公网地址，是否继续'
         ['interaction.source.select']='请选择你想使用的软件源：'
         ['interaction.source.selectAndInput']='请选择并输入你想使用的软件源'
@@ -8380,6 +8625,24 @@ function msg_pack_zh_hans() {
   --help                       查看帮助菜单                                                       无
 
 问题报告 {}'
+        ['mirrors\.default.0']='阿里云'
+        ['mirrors\.default.1']='腾讯云'
+        ['mirrors\.default.2']='华为云'
+        ['mirrors\.default.3']='移动云'
+        ['mirrors\.default.4']='天翼云'
+        ['mirrors\.default.5']='网易'
+        ['mirrors\.default.6']='火山引擎'
+        ['mirrors\.default.7']='北京大学'
+        ['mirrors\.default.8']='清华大学'
+        ['mirrors\.default.9']='浙江大学'
+        ['mirrors\.default.10']='南京大学'
+        ['mirrors\.default.11']='兰州大学'
+        ['mirrors\.default.12']='上海交通大学'
+        ['mirrors\.default.13']='华中科技大学'
+        ['mirrors\.default.14']='中国科学技术大学'
+        ['mirrors\.default.15']='中国科学院软件研究所'
+        ['mirrors\.default.16']='中国科技云'
+        ['mirrors\.default.17']='官方源'
         ['mirrors.default.0']='阿里云'
         ['mirrors.default.1']='腾讯云'
         ['mirrors.default.2']='华为云'
@@ -8387,8 +8650,8 @@ function msg_pack_zh_hans() {
         ['mirrors.default.4']='天翼云'
         ['mirrors.default.5']='网易'
         ['mirrors.default.6']='火山引擎'
-        ['mirrors.default.7']='清华大学'
-        ['mirrors.default.8']='北京大学'
+        ['mirrors.default.7']='北京大学'
+        ['mirrors.default.8']='清华大学'
         ['mirrors.default.9']='浙江大学'
         ['mirrors.default.10']='南京大学'
         ['mirrors.default.11']='兰州大学'
@@ -8422,39 +8685,39 @@ function msg_pack_zh_hans() {
         ['mirrors.edu.21']='浙江大学'
         ['mirrors.edu.22']='中国科学技术大学'
         ['mirrors.edu.23']='官方源'
-        ['mirrors.abroad.0']='亚洲 · xTom · 香港'
-        ['mirrors.abroad.1']='亚洲 · 01Link · 香港'
+        ['mirrors.abroad.0']='亚洲 · 01Link · 香港'
+        ['mirrors.abroad.1']='亚洲 · xTom · 香港'
         ['mirrors.abroad.2']='亚洲 · 新加坡国立大学(NUS) · 新加坡'
         ['mirrors.abroad.3']='亚洲 · SG.GS · 新加坡'
         ['mirrors.abroad.4']='亚洲 · xTom · 新加坡'
         ['mirrors.abroad.5']='亚洲 · 自由软件实验室(NCHC) · 台湾'
-        ['mirrors.abroad.6']='亚洲 · OSS Planet · 台湾'
-        ['mirrors.abroad.7']='亚洲 · 国立阳明交通大学 · 台湾'
+        ['mirrors.abroad.6']='亚洲 · 国立阳明交通大学 · 台湾'
+        ['mirrors.abroad.7']='亚洲 · OSS Planet · 台湾'
         ['mirrors.abroad.8']='亚洲 · Taiwan Digital Streaming · 台湾'
         ['mirrors.abroad.9']='亚洲 · Archive of Siwoo · 韩国'
-        ['mirrors.abroad.10']='亚洲 · 韩国科学技术院(KAIST) · 韩国'
-        ['mirrors.abroad.11']='亚洲 · Elice, Inc. · 韩国'
-        ['mirrors.abroad.12']='亚洲 · 工业网络安全中心(ICSCoE) · 日本'
-        ['mirrors.abroad.13']='亚洲 · 北陆先端科学技术大学院大学(JAIST) · 日本'
-        ['mirrors.abroad.14']='亚洲 · 山形大学 · 日本'
+        ['mirrors.abroad.10']='亚洲 · Elice, Inc. · 韩国'
+        ['mirrors.abroad.11']='亚洲 · 韩国科学技术院(KAIST) · 韩国'
+        ['mirrors.abroad.12']='亚洲 · hashy0917 · 日本'
+        ['mirrors.abroad.13']='亚洲 · 工业网络安全中心(ICSCoE) · 日本'
+        ['mirrors.abroad.14']='亚洲 · 北陆先端科学技术大学院大学(JAIST) · 日本'
         ['mirrors.abroad.15']='亚洲 · xTom · 日本'
-        ['mirrors.abroad.16']='亚洲 · hashy0917 · 日本'
+        ['mirrors.abroad.16']='亚洲 · 山形大学 · 日本'
         ['mirrors.abroad.17']='亚洲 · GB Network Solutions · 马来西亚'
         ['mirrors.abroad.18']='亚洲 · 孔敬大学 · 泰国'
         ['mirrors.abroad.19']='欧洲 · Vorboss Ltd · 英国'
-        ['mirrors.abroad.20']='欧洲 · dogado · 德国'
-        ['mirrors.abroad.21']='欧洲 · xTom · 德国'
+        ['mirrors.abroad.20']='欧洲 · 德累斯顿大学(AG DSN) · 德国'
+        ['mirrors.abroad.21']='欧洲 · dogado · 德国'
         ['mirrors.abroad.22']='欧洲 · 亚琛工业大学(RWTH Aachen) · 德国'
-        ['mirrors.abroad.23']='欧洲 · 德累斯顿大学(AG DSN) · 德国'
+        ['mirrors.abroad.23']='欧洲 · xTom · 德国'
         ['mirrors.abroad.24']='欧洲 · CCIN2P3 · 法国'
-        ['mirrors.abroad.25']='欧洲 · Ircam · 法国'
-        ['mirrors.abroad.26']='欧洲 · Crans · 法国'
-        ['mirrors.abroad.27']='欧洲 · CRIHAN · 法国'
-        ['mirrors.abroad.28']='欧洲 · xTom · 荷兰'
-        ['mirrors.abroad.29']='欧洲 · Linux Kernel · 荷兰'
+        ['mirrors.abroad.25']='欧洲 · Crans · 法国'
+        ['mirrors.abroad.26']='欧洲 · CRIHAN · 法国'
+        ['mirrors.abroad.27']='欧洲 · Ircam · 法国'
+        ['mirrors.abroad.28']='欧洲 · Linux Kernel · 荷兰'
+        ['mirrors.abroad.29']='欧洲 · xTom · 荷兰'
         ['mirrors.abroad.30']='欧洲 · xTom · 爱沙尼亚'
-        ['mirrors.abroad.31']='欧洲 · netsite · 丹麦'
-        ['mirrors.abroad.32']='欧洲 · Dotsrc · 丹麦'
+        ['mirrors.abroad.31']='欧洲 · Dotsrc · 丹麦'
+        ['mirrors.abroad.32']='欧洲 · netsite · 丹麦'
         ['mirrors.abroad.33']='欧洲 · Academic Computer Club · 瑞典'
         ['mirrors.abroad.34']='欧洲 · Lysator · 瑞典'
         ['mirrors.abroad.35']='欧洲 · Yandex · 俄罗斯'
@@ -8462,27 +8725,88 @@ function msg_pack_zh_hans() {
         ['mirrors.abroad.37']='欧洲 · 马萨里克大学信息学院 · 捷克'
         ['mirrors.abroad.38']='欧洲 · 捷克理工大学学生会俱乐部(Silicon Hill) · 捷克'
         ['mirrors.abroad.39']='欧洲 · Vodafone · 捷克'
-        ['mirrors.abroad.40']='北美 · Linux Kernel · 美国'
-        ['mirrors.abroad.41']='北美 · 麻省理工学院(MIT) · 美国'
-        ['mirrors.abroad.42']='北美 · 普林斯顿大学数学系 · 美国'
+        ['mirrors.abroad.40']='北美 · Fremont Cabal Internet Exchange(FCIX) · 美国'
+        ['mirrors.abroad.41']='北美 · Linux Kernel · 美国'
+        ['mirrors.abroad.42']='北美 · 麻省理工学院(MIT) · 美国'
         ['mirrors.abroad.43']='北美 · 俄勒冈州立大学开源实验室 · 美国'
-        ['mirrors.abroad.44']='北美 · Fremont Cabal Internet Exchange(FCIX) · 美国'
-        ['mirrors.abroad.45']='北美 · xTom · 美国'
-        ['mirrors.abroad.46']='北美 · Steadfast · 美国'
-        ['mirrors.abroad.47']='北美 · 不列颠哥伦比亚大学 · 加拿大'
-        ['mirrors.abroad.48']='北美 · GoCodeIT · 加拿大'
+        ['mirrors.abroad.44']='北美 · 普林斯顿大学数学系 · 美国'
+        ['mirrors.abroad.45']='北美 · Steadfast · 美国'
+        ['mirrors.abroad.46']='北美 · xTom · 美国'
+        ['mirrors.abroad.47']='北美 · GoCodeIT · 加拿大'
+        ['mirrors.abroad.48']='北美 · 不列颠哥伦比亚大学 · 加拿大'
         ['mirrors.abroad.49']='北美 · Switch · 加拿大'
         ['mirrors.abroad.50']='南美 · PoP-SC · 巴西'
         ['mirrors.abroad.51']='南美 · 蓬塔格罗萨州立大学 · 巴西'
-        ['mirrors.abroad.52']='大洋 · Fremont Cabal Internet Exchange(FCIX) · 澳大利亚'
-        ['mirrors.abroad.53']='大洋 · AARNet · 澳大利亚'
+        ['mirrors.abroad.52']='大洋 · AARNet · 澳大利亚'
+        ['mirrors.abroad.53']='大洋 · Amaze · 澳大利亚'
         ['mirrors.abroad.54']='大洋 · DataMossa · 澳大利亚'
-        ['mirrors.abroad.55']='大洋 · Amaze · 澳大利亚'
+        ['mirrors.abroad.55']='大洋 · Fremont Cabal Internet Exchange(FCIX) · 澳大利亚'
         ['mirrors.abroad.56']='大洋 · xTom · 澳大利亚'
         ['mirrors.abroad.57']='大洋 · Free Software Mirror Group · 新西兰'
         ['mirrors.abroad.58']='非洲 · Liquid Telecom · 肯尼亚'
         ['mirrors.abroad.59']='非洲 · Dimension Data · 南非'
         ['mirrors.abroad.60']='官方源'
+        ['mirrors\.abroad.0']='亚洲 · 01Link · 香港'
+        ['mirrors\.abroad.1']='亚洲 · xTom · 香港'
+        ['mirrors\.abroad.2']='亚洲 · 新加坡国立大学(NUS) · 新加坡'
+        ['mirrors\.abroad.3']='亚洲 · SG.GS · 新加坡'
+        ['mirrors\.abroad.4']='亚洲 · xTom · 新加坡'
+        ['mirrors\.abroad.5']='亚洲 · 自由软件实验室(NCHC) · 台湾'
+        ['mirrors\.abroad.6']='亚洲 · 国立阳明交通大学 · 台湾'
+        ['mirrors\.abroad.7']='亚洲 · OSS Planet · 台湾'
+        ['mirrors\.abroad.8']='亚洲 · Taiwan Digital Streaming · 台湾'
+        ['mirrors\.abroad.9']='亚洲 · Archive of Siwoo · 韩国'
+        ['mirrors\.abroad.10']='亚洲 · Elice, Inc. · 韩国'
+        ['mirrors\.abroad.11']='亚洲 · 韩国科学技术院(KAIST) · 韩国'
+        ['mirrors\.abroad.12']='亚洲 · hashy0917 · 日本'
+        ['mirrors\.abroad.13']='亚洲 · 工业网络安全中心(ICSCoE) · 日本'
+        ['mirrors\.abroad.14']='亚洲 · 北陆先端科学技术大学院大学(JAIST) · 日本'
+        ['mirrors\.abroad.15']='亚洲 · xTom · 日本'
+        ['mirrors\.abroad.16']='亚洲 · 山形大学 · 日本'
+        ['mirrors\.abroad.17']='亚洲 · GB Network Solutions · 马来西亚'
+        ['mirrors\.abroad.18']='亚洲 · 孔敬大学 · 泰国'
+        ['mirrors\.abroad.19']='欧洲 · Vorboss Ltd · 英国'
+        ['mirrors\.abroad.20']='欧洲 · 德累斯顿大学(AG DSN) · 德国'
+        ['mirrors\.abroad.21']='欧洲 · dogado · 德国'
+        ['mirrors\.abroad.22']='欧洲 · 亚琛工业大学(RWTH Aachen) · 德国'
+        ['mirrors\.abroad.23']='欧洲 · xTom · 德国'
+        ['mirrors\.abroad.24']='欧洲 · CCIN2P3 · 法国'
+        ['mirrors\.abroad.25']='欧洲 · Crans · 法国'
+        ['mirrors\.abroad.26']='欧洲 · CRIHAN · 法国'
+        ['mirrors\.abroad.27']='欧洲 · Ircam · 法国'
+        ['mirrors\.abroad.28']='欧洲 · Linux Kernel · 荷兰'
+        ['mirrors\.abroad.29']='欧洲 · xTom · 荷兰'
+        ['mirrors\.abroad.30']='欧洲 · xTom · 爱沙尼亚'
+        ['mirrors\.abroad.31']='欧洲 · Dotsrc · 丹麦'
+        ['mirrors\.abroad.32']='欧洲 · netsite · 丹麦'
+        ['mirrors\.abroad.33']='欧洲 · Academic Computer Club · 瑞典'
+        ['mirrors\.abroad.34']='欧洲 · Lysator · 瑞典'
+        ['mirrors\.abroad.35']='欧洲 · Yandex · 俄罗斯'
+        ['mirrors\.abroad.36']='欧洲 · Belgian Research Network · 比利时'
+        ['mirrors\.abroad.37']='欧洲 · 马萨里克大学信息学院 · 捷克'
+        ['mirrors\.abroad.38']='欧洲 · 捷克理工大学学生会俱乐部(Silicon Hill) · 捷克'
+        ['mirrors\.abroad.39']='欧洲 · Vodafone · 捷克'
+        ['mirrors\.abroad.40']='北美 · Fremont Cabal Internet Exchange(FCIX) · 美国'
+        ['mirrors\.abroad.41']='北美 · Linux Kernel · 美国'
+        ['mirrors\.abroad.42']='北美 · 麻省理工学院(MIT) · 美国'
+        ['mirrors\.abroad.43']='北美 · 俄勒冈州立大学开源实验室 · 美国'
+        ['mirrors\.abroad.44']='北美 · 普林斯顿大学数学系 · 美国'
+        ['mirrors\.abroad.45']='北美 · Steadfast · 美国'
+        ['mirrors\.abroad.46']='北美 · xTom · 美国'
+        ['mirrors\.abroad.47']='北美 · GoCodeIT · 加拿大'
+        ['mirrors\.abroad.48']='北美 · 不列颠哥伦比亚大学 · 加拿大'
+        ['mirrors\.abroad.49']='北美 · Switch · 加拿大'
+        ['mirrors\.abroad.50']='南美 · PoP-SC · 巴西'
+        ['mirrors\.abroad.51']='南美 · 蓬塔格罗萨州立大学 · 巴西'
+        ['mirrors\.abroad.52']='大洋 · AARNet · 澳大利亚'
+        ['mirrors\.abroad.53']='大洋 · Amaze · 澳大利亚'
+        ['mirrors\.abroad.54']='大洋 · DataMossa · 澳大利亚'
+        ['mirrors\.abroad.55']='大洋 · Fremont Cabal Internet Exchange(FCIX) · 澳大利亚'
+        ['mirrors\.abroad.56']='大洋 · xTom · 澳大利亚'
+        ['mirrors\.abroad.57']='大洋 · Free Software Mirror Group · 新西兰'
+        ['mirrors\.abroad.58']='非洲 · Liquid Telecom · 肯尼亚'
+        ['mirrors\.abroad.59']='非洲 · Dimension Data · 南非'
+        ['mirrors\.abroad.60']='官方源'
     )
 }
 
@@ -8531,6 +8855,15 @@ function msg_pack_zh_hant() {
         ['interaction.source.type.public']='外網'
         ['interaction.source.type.intranet']='內網'
         ['interaction.source.type.select']='請選擇軟體源的網路地址（存取方式）：'
+        ['interaction.source.category.select']='請選擇軟體源類別：'
+        ['interaction.source.category.china']='中國'
+        ['interaction.source.category.edu']='中國教育網'
+        ['interaction.source.category.abroad']='海外'
+        ['interaction.source.country.select']='請選擇軟體源所在國家 / 地區：'
+        ['interaction.source.country.all']='全部'
+        ['interaction.source.autoDetect']='自動檢測'
+        ['autoDetect.running']='正在檢測鏡像站速度，請稍候...'
+        ['autoDetect.failed']='自動檢測未找到可用鏡像，已回退至 {}'
         ['interaction.source.type.usePublicAddress']='預設使用軟體源的外網地址，是否繼續'
         ['interaction.source.select']='請選擇你想使用的軟體源：'
         ['interaction.source.selectAndInput']='請選擇並輸入你想使用的軟體源'
@@ -8598,6 +8931,24 @@ function msg_pack_zh_hant() {
   --help                       查看幫助選單                                                           無
 
 問題報告 {}'
+        ['mirrors\.default.0']='阿里雲'
+        ['mirrors\.default.1']='騰訊雲'
+        ['mirrors\.default.2']='華為雲'
+        ['mirrors\.default.3']='移動雲'
+        ['mirrors\.default.4']='天翼雲'
+        ['mirrors\.default.5']='網易'
+        ['mirrors\.default.6']='火山引擎'
+        ['mirrors\.default.7']='北京大學'
+        ['mirrors\.default.8']='清華大學'
+        ['mirrors\.default.9']='浙江大學'
+        ['mirrors\.default.10']='南京大學'
+        ['mirrors\.default.11']='蘭州大學'
+        ['mirrors\.default.12']='上海交通大學'
+        ['mirrors\.default.13']='華中科技大學'
+        ['mirrors\.default.14']='中國科學技術大學'
+        ['mirrors\.default.15']='中國科學院軟件研究所'
+        ['mirrors\.default.16']='中國科技雲'
+        ['mirrors\.default.17']='官方源'
         ['mirrors.default.0']='阿里雲'
         ['mirrors.default.1']='騰訊雲'
         ['mirrors.default.2']='華為雲'
@@ -8605,8 +8956,8 @@ function msg_pack_zh_hant() {
         ['mirrors.default.4']='天翼雲'
         ['mirrors.default.5']='網易'
         ['mirrors.default.6']='火山引擎'
-        ['mirrors.default.7']='清華大學'
-        ['mirrors.default.8']='北京大學'
+        ['mirrors.default.7']='北京大學'
+        ['mirrors.default.8']='清華大學'
         ['mirrors.default.9']='浙江大學'
         ['mirrors.default.10']='南京大學'
         ['mirrors.default.11']='蘭州大學'
@@ -8640,39 +8991,39 @@ function msg_pack_zh_hant() {
         ['mirrors.edu.21']='浙江大學'
         ['mirrors.edu.22']='中國科學技術大學'
         ['mirrors.edu.23']='官方源'
-        ['mirrors.abroad.0']='亞洲 · xTom · 香港'
-        ['mirrors.abroad.1']='亞洲 · 01Link · 香港'
+        ['mirrors.abroad.0']='亞洲 · 01Link · 香港'
+        ['mirrors.abroad.1']='亞洲 · xTom · 香港'
         ['mirrors.abroad.2']='亞洲 · 新加坡國立大學(NUS) · 新加坡'
         ['mirrors.abroad.3']='亞洲 · SG.GS · 新加坡'
         ['mirrors.abroad.4']='亞洲 · xTom · 新加坡'
         ['mirrors.abroad.5']='亞洲 · 自由軟體實驗室(NCHC) · 臺灣'
-        ['mirrors.abroad.6']='亞洲 · OSS Planet · 臺灣'
-        ['mirrors.abroad.7']='亞洲 · 國立陽明交通大學 · 臺灣'
+        ['mirrors.abroad.6']='亞洲 · 國立陽明交通大學 · 臺灣'
+        ['mirrors.abroad.7']='亞洲 · OSS Planet · 臺灣'
         ['mirrors.abroad.8']='亞洲 · Taiwan Digital Streaming · 臺灣'
         ['mirrors.abroad.9']='亞洲 · Archive of Siwoo · 韓國'
-        ['mirrors.abroad.10']='亞洲 · 韓國科學技術院(KAIST) · 韓國'
-        ['mirrors.abroad.11']='亞洲 · Elice, Inc. · 韓國'
-        ['mirrors.abroad.12']='亞洲 · 工業網路安全中心(ICSCoE) · 日本'
-        ['mirrors.abroad.13']='亞洲 · 北陸先端科學技術大學院大學(JAIST) · 日本'
-        ['mirrors.abroad.14']='亞洲 · 山形大學 · 日本'
+        ['mirrors.abroad.10']='亞洲 · Elice, Inc. · 韓國'
+        ['mirrors.abroad.11']='亞洲 · 韓國科學技術院(KAIST) · 韓國'
+        ['mirrors.abroad.12']='亞洲 · hashy0917 · 日本'
+        ['mirrors.abroad.13']='亞洲 · 工業網路安全中心(ICSCoE) · 日本'
+        ['mirrors.abroad.14']='亞洲 · 北陸先端科學技術大學院大學(JAIST) · 日本'
         ['mirrors.abroad.15']='亞洲 · xTom · 日本'
-        ['mirrors.abroad.16']='亞洲 · hashy0917 · 日本'
+        ['mirrors.abroad.16']='亞洲 · 山形大學 · 日本'
         ['mirrors.abroad.17']='亞洲 · GB Network Solutions · 馬來西亞'
         ['mirrors.abroad.18']='亞洲 · 孔敬大學 · 泰國'
         ['mirrors.abroad.19']='歐洲 · Vorboss Ltd · 英國'
-        ['mirrors.abroad.20']='歐洲 · dogado · 德國'
-        ['mirrors.abroad.21']='歐洲 · xTom · 德國'
+        ['mirrors.abroad.20']='歐洲 · 德勒斯登大學(AG DSN) · 德國'
+        ['mirrors.abroad.21']='歐洲 · dogado · 德國'
         ['mirrors.abroad.22']='歐洲 · 亞琛工業大學(RWTH Aachen) · 德國'
-        ['mirrors.abroad.23']='歐洲 · 德勒斯登大學(AG DSN) · 德國'
+        ['mirrors.abroad.23']='歐洲 · xTom · 德國'
         ['mirrors.abroad.24']='歐洲 · CCIN2P3 · 法國'
-        ['mirrors.abroad.25']='歐洲 · Ircam · 法國'
-        ['mirrors.abroad.26']='歐洲 · Crans · 法國'
-        ['mirrors.abroad.27']='歐洲 · CRIHAN · 法國'
-        ['mirrors.abroad.28']='歐洲 · xTom · 荷蘭'
-        ['mirrors.abroad.29']='歐洲 · Linux Kernel · 荷蘭'
+        ['mirrors.abroad.25']='歐洲 · Crans · 法國'
+        ['mirrors.abroad.26']='歐洲 · CRIHAN · 法國'
+        ['mirrors.abroad.27']='歐洲 · Ircam · 法國'
+        ['mirrors.abroad.28']='歐洲 · Linux Kernel · 荷蘭'
+        ['mirrors.abroad.29']='歐洲 · xTom · 荷蘭'
         ['mirrors.abroad.30']='歐洲 · xTom · 愛沙尼亞'
-        ['mirrors.abroad.31']='歐洲 · netsite · 丹麥'
-        ['mirrors.abroad.32']='歐洲 · Dotsrc · 丹麥'
+        ['mirrors.abroad.31']='歐洲 · Dotsrc · 丹麥'
+        ['mirrors.abroad.32']='歐洲 · netsite · 丹麥'
         ['mirrors.abroad.33']='歐洲 · Academic Computer Club · 瑞典'
         ['mirrors.abroad.34']='歐洲 · Lysator · 瑞典'
         ['mirrors.abroad.35']='歐洲 · Yandex · 俄羅斯'
@@ -8680,27 +9031,88 @@ function msg_pack_zh_hant() {
         ['mirrors.abroad.37']='歐洲 · 馬薩里克大學信息學院 · 捷克'
         ['mirrors.abroad.38']='歐洲 · 捷克理工大學學生會俱樂部(Silicon Hill) · 捷克'
         ['mirrors.abroad.39']='歐洲 · Vodafone · 捷克'
-        ['mirrors.abroad.40']='北美 · Linux Kernel · 美國'
-        ['mirrors.abroad.41']='北美 · 麻省理工學院(MIT) · 美國'
-        ['mirrors.abroad.42']='北美 · 普林斯頓大學數學系 · 美國'
+        ['mirrors.abroad.40']='北美 · Fremont Cabal Internet Exchange(FCIX) · 美國'
+        ['mirrors.abroad.41']='北美 · Linux Kernel · 美國'
+        ['mirrors.abroad.42']='北美 · 麻省理工學院(MIT) · 美國'
         ['mirrors.abroad.43']='北美 · 俄勒岡州立大學開源實驗室 · 美國'
-        ['mirrors.abroad.44']='北美 · Fremont Cabal Internet Exchange(FCIX) · 美國'
-        ['mirrors.abroad.45']='北美 · xTom · 美國'
-        ['mirrors.abroad.46']='北美 · Steadfast · 美國'
-        ['mirrors.abroad.47']='北美 · 不列顛哥倫比亞大學 · 加拿大'
-        ['mirrors.abroad.48']='北美 · GoCodeIT · 加拿大'
+        ['mirrors.abroad.44']='北美 · 普林斯頓大學數學系 · 美國'
+        ['mirrors.abroad.45']='北美 · Steadfast · 美國'
+        ['mirrors.abroad.46']='北美 · xTom · 美國'
+        ['mirrors.abroad.47']='北美 · GoCodeIT · 加拿大'
+        ['mirrors.abroad.48']='北美 · 不列顛哥倫比亞大學 · 加拿大'
         ['mirrors.abroad.49']='北美 · Switch · 加拿大'
         ['mirrors.abroad.50']='南美 · PoP-SC · 巴西'
         ['mirrors.abroad.51']='南美 · 蓬塔格羅薩州立大學 · 巴西'
-        ['mirrors.abroad.52']='大洋 · Fremont Cabal Internet Exchange(FCIX) · 澳大利亞'
-        ['mirrors.abroad.53']='大洋 · AARNet · 澳大利亞'
+        ['mirrors.abroad.52']='大洋 · AARNet · 澳大利亞'
+        ['mirrors.abroad.53']='大洋 · Amaze · 澳大利亞'
         ['mirrors.abroad.54']='大洋 · DataMossa · 澳大利亞'
-        ['mirrors.abroad.55']='大洋 · Amaze · 澳大利亞'
+        ['mirrors.abroad.55']='大洋 · Fremont Cabal Internet Exchange(FCIX) · 澳大利亞'
         ['mirrors.abroad.56']='大洋 · xTom · 澳大利亞'
         ['mirrors.abroad.57']='大洋 · Free Software Mirror Group · 紐西蘭'
         ['mirrors.abroad.58']='非洲 · Liquid Telecom · 肯亞'
         ['mirrors.abroad.59']='非洲 · Dimension Data · 南非'
         ['mirrors.abroad.60']='官方源'
+        ['mirrors\.abroad.0']='亞洲 · 01Link · 香港'
+        ['mirrors\.abroad.1']='亞洲 · xTom · 香港'
+        ['mirrors\.abroad.2']='亞洲 · 新加坡國立大學(NUS) · 新加坡'
+        ['mirrors\.abroad.3']='亞洲 · SG.GS · 新加坡'
+        ['mirrors\.abroad.4']='亞洲 · xTom · 新加坡'
+        ['mirrors\.abroad.5']='亞洲 · 自由軟體實驗室(NCHC) · 臺灣'
+        ['mirrors\.abroad.6']='亞洲 · 國立陽明交通大學 · 臺灣'
+        ['mirrors\.abroad.7']='亞洲 · OSS Planet · 臺灣'
+        ['mirrors\.abroad.8']='亞洲 · Taiwan Digital Streaming · 臺灣'
+        ['mirrors\.abroad.9']='亞洲 · Archive of Siwoo · 韓國'
+        ['mirrors\.abroad.10']='亞洲 · Elice, Inc. · 韓國'
+        ['mirrors\.abroad.11']='亞洲 · 韓國科學技術院(KAIST) · 韓國'
+        ['mirrors\.abroad.12']='亞洲 · hashy0917 · 日本'
+        ['mirrors\.abroad.13']='亞洲 · 工業網路安全中心(ICSCoE) · 日本'
+        ['mirrors\.abroad.14']='亞洲 · 北陸先端科學技術大學院大學(JAIST) · 日本'
+        ['mirrors\.abroad.15']='亞洲 · xTom · 日本'
+        ['mirrors\.abroad.16']='亞洲 · 山形大學 · 日本'
+        ['mirrors\.abroad.17']='亞洲 · GB Network Solutions · 馬來西亞'
+        ['mirrors\.abroad.18']='亞洲 · 孔敬大學 · 泰國'
+        ['mirrors\.abroad.19']='歐洲 · Vorboss Ltd · 英國'
+        ['mirrors\.abroad.20']='歐洲 · 德勒斯登大學(AG DSN) · 德國'
+        ['mirrors\.abroad.21']='歐洲 · dogado · 德國'
+        ['mirrors\.abroad.22']='歐洲 · 亞琛工業大學(RWTH Aachen) · 德國'
+        ['mirrors\.abroad.23']='歐洲 · xTom · 德國'
+        ['mirrors\.abroad.24']='歐洲 · CCIN2P3 · 法國'
+        ['mirrors\.abroad.25']='歐洲 · Crans · 法國'
+        ['mirrors\.abroad.26']='歐洲 · CRIHAN · 法國'
+        ['mirrors\.abroad.27']='歐洲 · Ircam · 法國'
+        ['mirrors\.abroad.28']='歐洲 · Linux Kernel · 荷蘭'
+        ['mirrors\.abroad.29']='歐洲 · xTom · 荷蘭'
+        ['mirrors\.abroad.30']='歐洲 · xTom · 愛沙尼亞'
+        ['mirrors\.abroad.31']='歐洲 · Dotsrc · 丹麥'
+        ['mirrors\.abroad.32']='歐洲 · netsite · 丹麥'
+        ['mirrors\.abroad.33']='歐洲 · Academic Computer Club · 瑞典'
+        ['mirrors\.abroad.34']='歐洲 · Lysator · 瑞典'
+        ['mirrors\.abroad.35']='歐洲 · Yandex · 俄羅斯'
+        ['mirrors\.abroad.36']='歐洲 · Belgian Research Network · 比利時'
+        ['mirrors\.abroad.37']='歐洲 · 馬薩里克大學信息學院 · 捷克'
+        ['mirrors\.abroad.38']='歐洲 · 捷克理工大學學生會俱樂部(Silicon Hill) · 捷克'
+        ['mirrors\.abroad.39']='歐洲 · Vodafone · 捷克'
+        ['mirrors\.abroad.40']='北美 · Fremont Cabal Internet Exchange(FCIX) · 美國'
+        ['mirrors\.abroad.41']='北美 · Linux Kernel · 美國'
+        ['mirrors\.abroad.42']='北美 · 麻省理工學院(MIT) · 美國'
+        ['mirrors\.abroad.43']='北美 · 俄勒岡州立大學開源實驗室 · 美國'
+        ['mirrors\.abroad.44']='北美 · 普林斯頓大學數學系 · 美國'
+        ['mirrors\.abroad.45']='北美 · Steadfast · 美國'
+        ['mirrors\.abroad.46']='北美 · xTom · 美國'
+        ['mirrors\.abroad.47']='北美 · GoCodeIT · 加拿大'
+        ['mirrors\.abroad.48']='北美 · 不列顛哥倫比亞大學 · 加拿大'
+        ['mirrors\.abroad.49']='北美 · Switch · 加拿大'
+        ['mirrors\.abroad.50']='南美 · PoP-SC · 巴西'
+        ['mirrors\.abroad.51']='南美 · 蓬塔格羅薩州立大學 · 巴西'
+        ['mirrors\.abroad.52']='大洋 · AARNet · 澳大利亞'
+        ['mirrors\.abroad.53']='大洋 · Amaze · 澳大利亞'
+        ['mirrors\.abroad.54']='大洋 · DataMossa · 澳大利亞'
+        ['mirrors\.abroad.55']='大洋 · Fremont Cabal Internet Exchange(FCIX) · 澳大利亞'
+        ['mirrors\.abroad.56']='大洋 · xTom · 澳大利亞'
+        ['mirrors\.abroad.57']='大洋 · Free Software Mirror Group · 紐西蘭'
+        ['mirrors\.abroad.58']='非洲 · Liquid Telecom · 肯亞'
+        ['mirrors\.abroad.59']='非洲 · Dimension Data · 南非'
+        ['mirrors\.abroad.60']='官方源'
     )
     SPONSOR_ADS[0]="1Panel · 新一代的 Linux 伺服器維運管理面板 ➜  \033[3mhttps://1panel.cn\033[0m"
 }
@@ -8749,6 +9161,15 @@ function msg_pack_en() {
         ['interaction.source.type.public']='Public'
         ['interaction.source.type.intranet']='Intranet'
         ['interaction.source.type.select']='Please select network address (access method) for mirror:'
+        ['interaction.source.category.select']='Please select the mirror category:'
+        ['interaction.source.category.china']='China'
+        ['interaction.source.category.edu']='China Education Network'
+        ['interaction.source.category.abroad']='Overseas'
+        ['interaction.source.country.select']='Please select the country / region of the mirror:'
+        ['interaction.source.country.all']='All'
+        ['interaction.source.autoDetect']='Auto-detect'
+        ['autoDetect.running']='Testing mirror speed, please wait...'
+        ['autoDetect.failed']='Auto-detect found no available mirror, falling back to {}'
         ['interaction.source.type.usePublicAddress']='Use public network address for mirror by default, continue'
         ['interaction.source.select']='Please select the mirror you want to use:'
         ['interaction.source.selectAndInput']='Please select and enter the mirror you want to use'
@@ -8816,6 +9237,24 @@ function msg_pack_en() {
   --help                       Show help menu                                                               none
 
 Issue Report {}'
+        ['mirrors\.default.0']='Alibaba Cloud'
+        ['mirrors\.default.1']='Tencent Cloud'
+        ['mirrors\.default.2']='Huawei Cloud'
+        ['mirrors\.default.3']='China Mobile Cloud'
+        ['mirrors\.default.4']='China Telecom Cloud'
+        ['mirrors\.default.5']='NetEase'
+        ['mirrors\.default.6']='Volcengine'
+        ['mirrors\.default.7']='Peking University'
+        ['mirrors\.default.8']='Tsinghua University'
+        ['mirrors\.default.9']='Zhejiang University'
+        ['mirrors\.default.10']='Nanjing University'
+        ['mirrors\.default.11']='Lanzhou University'
+        ['mirrors\.default.12']='Shanghai Jiao Tong University'
+        ['mirrors\.default.13']='Huazhong University of Science and Technology'
+        ['mirrors\.default.14']='University of Science and Technology of China'
+        ['mirrors\.default.15']='Institute of Software, Chinese Academy of Sciences'
+        ['mirrors\.default.16']='China Science & Technology Cloud'
+        ['mirrors\.default.17']='Official Source'
         ['mirrors.default.0']='Alibaba Cloud'
         ['mirrors.default.1']='Tencent Cloud'
         ['mirrors.default.2']='Huawei Cloud'
@@ -8823,8 +9262,8 @@ Issue Report {}'
         ['mirrors.default.4']='China Telecom Cloud'
         ['mirrors.default.5']='NetEase'
         ['mirrors.default.6']='Volcengine'
-        ['mirrors.default.7']='Tsinghua University'
-        ['mirrors.default.8']='Peking University'
+        ['mirrors.default.7']='Peking University'
+        ['mirrors.default.8']='Tsinghua University'
         ['mirrors.default.9']='Zhejiang University'
         ['mirrors.default.10']='Nanjing University'
         ['mirrors.default.11']='Lanzhou University'
@@ -8858,39 +9297,39 @@ Issue Report {}'
         ['mirrors.edu.21']='Zhejiang University'
         ['mirrors.edu.22']='University of Science and Technology of China'
         ['mirrors.edu.23']='Official Source'
-        ['mirrors.abroad.0']='AS · xTom · Hong Kong'
-        ['mirrors.abroad.1']='AS · 01Link · Hong Kong'
+        ['mirrors.abroad.0']='AS · 01Link · Hong Kong'
+        ['mirrors.abroad.1']='AS · xTom · Hong Kong'
         ['mirrors.abroad.2']='AS · National University of Singapore (NUS) · Singapore'
         ['mirrors.abroad.3']='AS · SG.GS · Singapore'
         ['mirrors.abroad.4']='AS · xTom · Singapore'
         ['mirrors.abroad.5']='AS · NCHC Free Software Lab · Taiwan'
-        ['mirrors.abroad.6']='AS · OSS Planet · Taiwan'
-        ['mirrors.abroad.7']='AS · National Yang Ming Chiao Tung University · Taiwan'
+        ['mirrors.abroad.6']='AS · National Yang Ming Chiao Tung University · Taiwan'
+        ['mirrors.abroad.7']='AS · OSS Planet · Taiwan'
         ['mirrors.abroad.8']='AS · Taiwan Digital Streaming · Taiwan'
         ['mirrors.abroad.9']='AS · Archive of Siwoo · Korea'
-        ['mirrors.abroad.10']='AS · KAIST (Korea Advanced Institute of Science and Technology) · Korea'
-        ['mirrors.abroad.11']='AS · Elice, Inc. · Korea'
-        ['mirrors.abroad.12']='AS · ICSCoE (Industrial Cyber Security Center of Excellence) · Japan'
-        ['mirrors.abroad.13']='AS · JAIST (Japan Advanced Institute of Science and Technology) · Japan'
-        ['mirrors.abroad.14']='AS · Yamagata University · Japan'
+        ['mirrors.abroad.10']='AS · Elice, Inc. · Korea'
+        ['mirrors.abroad.11']='AS · KAIST (Korea Advanced Institute of Science and Technology) · Korea'
+        ['mirrors.abroad.12']='AS · hashy0917 · Japan'
+        ['mirrors.abroad.13']='AS · ICSCoE (Industrial Cyber Security Center of Excellence) · Japan'
+        ['mirrors.abroad.14']='AS · JAIST (Japan Advanced Institute of Science and Technology) · Japan'
         ['mirrors.abroad.15']='AS · xTom · Japan'
-        ['mirrors.abroad.16']='AS · hashy0917 · Japan'
+        ['mirrors.abroad.16']='AS · Yamagata University · Japan'
         ['mirrors.abroad.17']='AS · GB Network Solutions · Malaysia'
         ['mirrors.abroad.18']='AS · Khon Kaen University · Thailand'
         ['mirrors.abroad.19']='EU · Vorboss Ltd · United Kingdom'
-        ['mirrors.abroad.20']='EU · dogado · Germany'
-        ['mirrors.abroad.21']='EU · xTom · Germany'
+        ['mirrors.abroad.20']='EU · Dresden University (AG DSN) · Germany'
+        ['mirrors.abroad.21']='EU · dogado · Germany'
         ['mirrors.abroad.22']='EU · RWTH Aachen University · Germany'
-        ['mirrors.abroad.23']='EU · Dresden University (AG DSN) · Germany'
+        ['mirrors.abroad.23']='EU · xTom · Germany'
         ['mirrors.abroad.24']='EU · CCIN2P3 · France'
-        ['mirrors.abroad.25']='EU · Ircam · France'
-        ['mirrors.abroad.26']='EU · Crans · France'
-        ['mirrors.abroad.27']='EU · CRIHAN · France'
-        ['mirrors.abroad.28']='EU · xTom · Netherlands'
-        ['mirrors.abroad.29']='EU · Linux Kernel · Netherlands'
+        ['mirrors.abroad.25']='EU · Crans · France'
+        ['mirrors.abroad.26']='EU · CRIHAN · France'
+        ['mirrors.abroad.27']='EU · Ircam · France'
+        ['mirrors.abroad.28']='EU · Linux Kernel · Netherlands'
+        ['mirrors.abroad.29']='EU · xTom · Netherlands'
         ['mirrors.abroad.30']='EU · xTom · Estonia'
-        ['mirrors.abroad.31']='EU · netsite · Denmark'
-        ['mirrors.abroad.32']='EU · Dotsrc · Denmark'
+        ['mirrors.abroad.31']='EU · Dotsrc · Denmark'
+        ['mirrors.abroad.32']='EU · netsite · Denmark'
         ['mirrors.abroad.33']='EU · Academic Computer Club · Sweden'
         ['mirrors.abroad.34']='EU · Lysator · Sweden'
         ['mirrors.abroad.35']='EU · Yandex · Russia'
@@ -8898,27 +9337,88 @@ Issue Report {}'
         ['mirrors.abroad.37']='EU · Masaryk University Faculty of Informatics · Czech'
         ['mirrors.abroad.38']='EU · Czech Technical University Student Club (Silicon Hill) · Czech'
         ['mirrors.abroad.39']='EU · Vodafone · Czech'
-        ['mirrors.abroad.40']='NA · Linux Kernel · United States'
-        ['mirrors.abroad.41']='NA · MIT · United States'
-        ['mirrors.abroad.42']='NA · Princeton University Department of Mathematics · United States'
+        ['mirrors.abroad.40']='NA · Fremont Cabal Internet Exchange(FCIX) · United States'
+        ['mirrors.abroad.41']='NA · Linux Kernel · United States'
+        ['mirrors.abroad.42']='NA · MIT · United States'
         ['mirrors.abroad.43']='NA · Oregon State University Open Source Lab · United States'
-        ['mirrors.abroad.44']='NA · Fremont Cabal Internet Exchange(FCIX) · United States'
-        ['mirrors.abroad.45']='NA · xTom · United States'
-        ['mirrors.abroad.46']='NA · Steadfast · United States'
-        ['mirrors.abroad.47']='NA · University of British Columbia · Canada'
-        ['mirrors.abroad.48']='NA · GoCodeIT · Canada'
+        ['mirrors.abroad.44']='NA · Princeton University Department of Mathematics · United States'
+        ['mirrors.abroad.45']='NA · Steadfast · United States'
+        ['mirrors.abroad.46']='NA · xTom · United States'
+        ['mirrors.abroad.47']='NA · GoCodeIT · Canada'
+        ['mirrors.abroad.48']='NA · University of British Columbia · Canada'
         ['mirrors.abroad.49']='NA · Switch · Canada'
         ['mirrors.abroad.50']='SA · PoP-SC · Brazil'
         ['mirrors.abroad.51']='SA · State University of Ponta Grossa · Brazil'
-        ['mirrors.abroad.52']='OC · Fremont Cabal Internet Exchange(FCIX) · Australia'
-        ['mirrors.abroad.53']='OC · AARNet · Australia'
+        ['mirrors.abroad.52']='OC · AARNet · Australia'
+        ['mirrors.abroad.53']='OC · Amaze · Australia'
         ['mirrors.abroad.54']='OC · DataMossa · Australia'
-        ['mirrors.abroad.55']='OC · Amaze · Australia'
+        ['mirrors.abroad.55']='OC · Fremont Cabal Internet Exchange(FCIX) · Australia'
         ['mirrors.abroad.56']='OC · xTom · Australia'
         ['mirrors.abroad.57']='OC · Free Software Mirror Group · New Zealand'
         ['mirrors.abroad.58']='AF · Liquid Telecom · Kenya'
         ['mirrors.abroad.59']='AF · Dimension Data · South Africa'
         ['mirrors.abroad.60']='Official Source'
+        ['mirrors\.abroad.0']='AS · 01Link · Hong Kong'
+        ['mirrors\.abroad.1']='AS · xTom · Hong Kong'
+        ['mirrors\.abroad.2']='AS · National University of Singapore (NUS) · Singapore'
+        ['mirrors\.abroad.3']='AS · SG.GS · Singapore'
+        ['mirrors\.abroad.4']='AS · xTom · Singapore'
+        ['mirrors\.abroad.5']='AS · NCHC Free Software Lab · Taiwan'
+        ['mirrors\.abroad.6']='AS · National Yang Ming Chiao Tung University · Taiwan'
+        ['mirrors\.abroad.7']='AS · OSS Planet · Taiwan'
+        ['mirrors\.abroad.8']='AS · Taiwan Digital Streaming · Taiwan'
+        ['mirrors\.abroad.9']='AS · Archive of Siwoo · Korea'
+        ['mirrors\.abroad.10']='AS · Elice, Inc. · Korea'
+        ['mirrors\.abroad.11']='AS · KAIST (Korea Advanced Institute of Science and Technology) · Korea'
+        ['mirrors\.abroad.12']='AS · hashy0917 · Japan'
+        ['mirrors\.abroad.13']='AS · ICSCoE (Industrial Cyber Security Center of Excellence) · Japan'
+        ['mirrors\.abroad.14']='AS · JAIST (Japan Advanced Institute of Science and Technology) · Japan'
+        ['mirrors\.abroad.15']='AS · xTom · Japan'
+        ['mirrors\.abroad.16']='AS · Yamagata University · Japan'
+        ['mirrors\.abroad.17']='AS · GB Network Solutions · Malaysia'
+        ['mirrors\.abroad.18']='AS · Khon Kaen University · Thailand'
+        ['mirrors\.abroad.19']='EU · Vorboss Ltd · United Kingdom'
+        ['mirrors\.abroad.20']='EU · Dresden University (AG DSN) · Germany'
+        ['mirrors\.abroad.21']='EU · dogado · Germany'
+        ['mirrors\.abroad.22']='EU · RWTH Aachen University · Germany'
+        ['mirrors\.abroad.23']='EU · xTom · Germany'
+        ['mirrors\.abroad.24']='EU · CCIN2P3 · France'
+        ['mirrors\.abroad.25']='EU · Crans · France'
+        ['mirrors\.abroad.26']='EU · CRIHAN · France'
+        ['mirrors\.abroad.27']='EU · Ircam · France'
+        ['mirrors\.abroad.28']='EU · Linux Kernel · Netherlands'
+        ['mirrors\.abroad.29']='EU · xTom · Netherlands'
+        ['mirrors\.abroad.30']='EU · xTom · Estonia'
+        ['mirrors\.abroad.31']='EU · Dotsrc · Denmark'
+        ['mirrors\.abroad.32']='EU · netsite · Denmark'
+        ['mirrors\.abroad.33']='EU · Academic Computer Club · Sweden'
+        ['mirrors\.abroad.34']='EU · Lysator · Sweden'
+        ['mirrors\.abroad.35']='EU · Yandex · Russia'
+        ['mirrors\.abroad.36']='EU · Belgian Research Network · Belgium'
+        ['mirrors\.abroad.37']='EU · Masaryk University Faculty of Informatics · Czech'
+        ['mirrors\.abroad.38']='EU · Czech Technical University Student Club (Silicon Hill) · Czech'
+        ['mirrors\.abroad.39']='EU · Vodafone · Czech'
+        ['mirrors\.abroad.40']='NA · Fremont Cabal Internet Exchange(FCIX) · United States'
+        ['mirrors\.abroad.41']='NA · Linux Kernel · United States'
+        ['mirrors\.abroad.42']='NA · MIT · United States'
+        ['mirrors\.abroad.43']='NA · Oregon State University Open Source Lab · United States'
+        ['mirrors\.abroad.44']='NA · Princeton University Department of Mathematics · United States'
+        ['mirrors\.abroad.45']='NA · Steadfast · United States'
+        ['mirrors\.abroad.46']='NA · xTom · United States'
+        ['mirrors\.abroad.47']='NA · GoCodeIT · Canada'
+        ['mirrors\.abroad.48']='NA · University of British Columbia · Canada'
+        ['mirrors\.abroad.49']='NA · Switch · Canada'
+        ['mirrors\.abroad.50']='SA · PoP-SC · Brazil'
+        ['mirrors\.abroad.51']='SA · State University of Ponta Grossa · Brazil'
+        ['mirrors\.abroad.52']='OC · AARNet · Australia'
+        ['mirrors\.abroad.53']='OC · Amaze · Australia'
+        ['mirrors\.abroad.54']='OC · DataMossa · Australia'
+        ['mirrors\.abroad.55']='OC · Fremont Cabal Internet Exchange(FCIX) · Australia'
+        ['mirrors\.abroad.56']='OC · xTom · Australia'
+        ['mirrors\.abroad.57']='OC · Free Software Mirror Group · New Zealand'
+        ['mirrors\.abroad.58']='AF · Liquid Telecom · Kenya'
+        ['mirrors\.abroad.59']='AF · Dimension Data · South Africa'
+        ['mirrors\.abroad.60']='Official Source'
     )
     SPONSOR_ADS=(
         "1Panel · Top-Rated Web-based Linux Server Management Tool ➜  \033[3mhttps://1panel.cn\033[0m"
@@ -8927,6 +9427,6 @@ Issue Report {}'
 
 ##############################################################################
 
-init_msg_pack
+init_msg_pack "$(get_startup_language)"
 handle_command_options "$@"
 main

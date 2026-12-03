@@ -1088,6 +1088,12 @@ function remove_original_mirrors() {
                     $File_AptSourceList
             fi
         fi
+        ## 禁用 cdrom 安装介质软件源，避免 apt 更新时报错
+        local apt_source_file
+        for apt_source_file in "${File_AptSourceList}" "${Dir_AptAdditionalSources}"/*.list; do
+            [ -s "${apt_source_file}" ] || continue
+            sed -i -E 's|^([[:space:]]*deb([[:space:]]+\[[^]]*\])?[[:space:]]+cdrom:)|#\1|' "${apt_source_file}"
+        done
         # Armbian
         [ -f "${File_ArmbianRelease}" ] && clear_file $File_ArmbianSourceList
         # Proxmox VE
@@ -5831,6 +5837,10 @@ function gen_repo_files_Fedora() {
     local __n1="${_n}Fedora $_rv - "
     local __n2="${_n}Fedora Modular $_rv - "
     local __k="${_gk}${_pki}fedora-$_rv-$_ba"
+    ## 自 Fedora 45 起 GPG 密钥文件迁移至 /usr/share/pki/rpm-gpg
+    if [[ $1 -ge 45 ]]; then
+        __k="${_gk}file:///usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-$_rv-$_ba"
+    fi
     local __f="&arch=$_ba"
     _w fedora.repo <<EOF
 [fedora]

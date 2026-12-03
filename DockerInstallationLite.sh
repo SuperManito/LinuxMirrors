@@ -690,7 +690,12 @@ function install_dependency_packages() {
             ;;
         *)
             if [[ "${package_manager}" == "dnf" ]]; then
-                commands+=("${package_manager} install -y dnf-plugins-core")
+                if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_FEDORA}" && "${SYSTEM_VERSION_ID_MAJOR}" -ge 45 ]]; then
+                    # 自 Fedora 45 起使用 DNF5，config-manager 由 dnf5-plugins 提供
+                    commands+=("${package_manager} install -y dnf5-plugins")
+                else
+                    commands+=("${package_manager} install -y dnf-plugins-core")
+                fi
             else
                 commands+=("${package_manager} install -y yum-utils device-mapper-persistent-data lvm2")
             fi
@@ -762,7 +767,12 @@ Signed-By: ${file_keyring}" >$File_DockerSources
             ;;
         *)
             if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_FEDORA}" ]]; then
-                dnf-3 config-manager -y --add-repo "${repo_file_url}"
+                if [[ "${SYSTEM_VERSION_ID_MAJOR}" -ge 45 ]]; then
+                    # 自 Fedora 45 起 DNF4 不再作为系统包管理器，改用 DNF5 语法
+                    dnf config-manager addrepo --from-repofile="${repo_file_url}" --overwrite
+                else
+                    dnf-3 config-manager -y --add-repo "${repo_file_url}"
+                fi
             else
                 if [[ "${package_manager}" == "dnf" ]]; then
                     dnf config-manager -y --add-repo "${repo_file_url}"

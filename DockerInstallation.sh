@@ -853,6 +853,61 @@ function choose_display_language() {
     init_msg_pack "${result}"
 }
 
+## 测速并自动选择最快的镜像站
+function auto_detect_fastest_mirror() {
+    local list_name="$1"
+    local -a values=()
+    eval "values=(\"\${${list_name}[@]}\")"
+    local total=${#values[@]}
+    local tmp_dir="$(mktemp -d 2>/dev/null)"
+    if [[ -z "${tmp_dir}" ]]; then
+        tmp_dir="/tmp/linuxmirrors-speed.$$"
+        mkdir -p "${tmp_dir}"
+    fi
+    local i host
+    if command_exists curl; then
+        for ((i = 0; i < total; i++)); do
+            host="${values[i]}"
+            [[ "${host}" == "__OFFICIAL_SOURCE_TAG__" || "${host}" == "__AUTO_DETECT_TAG__" ]] && continue
+            (
+                local result
+                if result="$(curl -o /dev/null -s -w '%{time_connect}' --connect-timeout 3 --max-time 5 "https://${host}" 2>/dev/null)"; then
+                    printf '%s %s\n' "$(awk -v t="${result}" 'BEGIN{printf "%d", t*1000000}')" "${i}" >"${tmp_dir}/${i}.speed"
+                fi
+            ) &
+        done
+    elif command_exists timeout; then
+        for ((i = 0; i < total; i++)); do
+            host="${values[i]}"
+            [[ "${host}" == "__OFFICIAL_SOURCE_TAG__" || "${host}" == "__AUTO_DETECT_TAG__" ]] && continue
+            (
+                local host_only="${host%%/*}" start end
+                start="$(date +%s%N)"
+                if timeout 3 bash -c "exec 3<>/dev/tcp/${host_only}/443" 2>/dev/null; then
+                    end="$(date +%s%N)"
+                    printf '%s %s\n' "$(((end - start) / 1000))" "${i}" >"${tmp_dir}/${i}.speed"
+                fi
+            ) &
+        done
+    else
+        rm -rf "${tmp_dir}"
+        return 1
+    fi
+    wait
+    local best="" best_latency="" f latency idx
+    for f in "${tmp_dir}"/*.speed; do
+        [[ -s "${f}" ]] || continue
+        read -r latency idx <"${f}"
+        if [[ -z "${best_latency}" ]] || ((latency < best_latency)); then
+            best_latency="${latency}"
+            best="${values[idx]}"
+        fi
+    done
+    rm -rf "${tmp_dir}"
+    [[ -n "${best}" ]] || return 1
+    echo "${best}"
+}
+
 function choose_mirrors() {
     ## 打印软件源列表
     function print_mirrors_list() {
@@ -911,6 +966,82 @@ function choose_mirrors() {
         fi
     }
 
+    ## 从指定镜像列表中选择（包含自动检测）
+    function select_from_mirror_list() {
+        local list_name="$1"
+        local label_prefix="$2"
+        local prompt="$3"
+        local print_length="$4"
+        local result_var="$5"
+        local echo_prefix="${6:-}"
+        local input_prompt="${7:-}"
+        local -a values=()
+        local -a labels=()
+        local -a display_values=()
+        local -a display_labels=()
+        eval "values=(\"\${${list_name}[@]}\")"
+        local i label
+        for ((i = 0; i < ${#values[@]}; i++)); do
+            label="$(msg "${label_prefix}.${i}")"
+            [[ "${label}" == "${label_prefix}.${i}" ]] && label=""
+            labels+=("${label}")
+        done
+        display_values=("__AUTO_DETECT_TAG__" "${values[@]}")
+        display_labels=("$(msg "interaction.source.autoDetect")")
+        local display_value display_label
+        for ((i = 1; i < ${#display_values[@]}; i++)); do
+            display_value="${display_values[i]}"
+            display_label="${labels[$((i - 1))]}"
+            if [[ -z "${display_label}" ]]; then
+                display_label="${display_value}"
+            else
+                display_label="${display_label} (${display_value})"
+            fi
+            display_labels+=("${display_label}")
+        done
+        local selected_value selected_label
+        if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
+            interactive_select_list "display_values" "\n ${BOLD}${prompt}${PLAIN}\n" "display_labels"
+            selected_value="${_SELECT_RESULT%%@@*}"
+            selected_label="${_SELECT_RESULT#*@@}"
+        else
+            echo ''
+            print_mirrors_list "display_values" "${print_length}" "display_labels"
+            local choice="$(echo -e "\n${BOLD}└─ ${input_prompt} [ 1-${#display_values[@]} ]：${PLAIN}")"
+            while true; do
+                read -rp "${choice}" INPUT
+                case "${INPUT}" in
+                [1-9] | [1-9][0-9] | [1-9][0-9][0-9])
+                    if [[ "${INPUT}" -le "${#display_values[@]}" ]]; then
+                        selected_value="${display_values[$((INPUT - 1))]}"
+                        selected_label="${display_labels[$((INPUT - 1))]}"
+                        break
+                    fi
+                    echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
+                    ;;
+                *)
+                    echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
+                    ;;
+                esac
+            done
+        fi
+        if [[ "${selected_value}" == "__AUTO_DETECT_TAG__" ]]; then
+            echo -e "\n${WORKING} $(msg "autoDetect.running")"
+            selected_value="$(auto_detect_fastest_mirror "${list_name}")"
+            if [[ -z "${selected_value}" ]]; then
+                selected_value="${display_values[1]}"
+                echo -e "\n$WARN $(msg "autoDetect.failed" "${selected_value}")"
+            else
+                echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${selected_value}${PLAIN}"
+            fi
+        else
+            if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
+                echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${echo_prefix}${selected_label}${PLAIN}" | sed 's|（推荐）||g; s|（推薦）||g'
+            fi
+        fi
+        printf -v "${result_var}" '%s' "${selected_value}"
+    }
+
     ## 选择使用软件源内网地址
     function choose_use_intranet_address() {
         local intranet_source
@@ -956,43 +1087,7 @@ function choose_mirrors() {
     local -a mirror_list_labels=()
     local label_msg_index label_msg_content
     if [[ -z "${SOURCE}" ]] && [[ "${ONLY_REGISTRY}" != "true" ]]; then
-        mirror_list_name="mirror_list_docker_ce"
-        mirror_list_length=$(eval "echo \${#${mirror_list_name}[@]}")
-        for ((i = 0; i < ${mirror_list_length}; i++)); do
-            label_msg_index="mirrors.dockerCE.${i}"
-            label_msg_content="$(msg "${label_msg_index}")"
-            if [[ "${label_msg_content}" == "${label_msg_index}" ]]; then
-                mirror_list_labels+=("")
-            else
-                mirror_list_labels+=("${label_msg_content}")
-            fi
-        done
-        if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
-            interactive_select_list "${mirror_list_name}" "\n ${BOLD}$(msg "interaction.source.dockerCE.select")${PLAIN}\n" "mirror_list_labels"
-            SOURCE="${_SELECT_RESULT%%@@*}"
-            echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}Docker CE: ${_SELECT_RESULT#*@@}${PLAIN}"
-        else
-            echo ''
-            print_mirrors_list "${mirror_list_name}" 39 "mirror_list_labels"
-            local CHOICE_B="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.dockerCE.selectAndInput") [ 1-$(eval echo \${#${mirror_list_name}[@]}) ]：${PLAIN}")"
-            while true; do
-                read -rp "${CHOICE_B}" INPUT
-                case "${INPUT}" in
-                [1-9] | [1-9][0-9] | [1-9][0-9][0-9])
-                    local tmp_result="$(eval echo \${${mirror_list_name}[$((INPUT - 1))]})"
-                    if [[ -z "${tmp_result}" ]]; then
-                        echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
-                    else
-                        SOURCE="${tmp_result}"
-                        break
-                    fi
-                    ;;
-                *)
-                    echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
-                    ;;
-                esac
-            done
-        fi
+        select_from_mirror_list "mirror_list_docker_ce" "mirrors.dockerCE" "$(msg "interaction.source.dockerCE.select")" 39 "SOURCE" "Docker CE: " "$(msg "interaction.source.dockerCE.selectAndInput")"
     fi
 
     ## 选择软件源内网地址
@@ -1001,45 +1096,8 @@ function choose_mirrors() {
     fi
 
     if [[ -z "${SOURCE_REGISTRY}" ]]; then
-        mirror_list_name="mirror_list_registry"
-        mirror_list_labels=()
-        mirror_list_length=$(eval "echo \${#${mirror_list_name}[@]}")
-        for ((i = 0; i < ${mirror_list_length}; i++)); do
-            label_msg_index="mirrors.registry.${i}"
-            label_msg_content="$(msg "${label_msg_index}")"
-            if [[ "${label_msg_content}" == "${label_msg_index}" ]]; then
-                mirror_list_labels+=("")
-            else
-                mirror_list_labels+=("${label_msg_content}")
-            fi
-        done
-        if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
-            [[ "${ONLY_REGISTRY}" != "true" ]] && sleep 1 >/dev/null 2>&1
-            interactive_select_list "${mirror_list_name}" "\n ${BOLD}$(msg "interaction.source.dockerRegistry.select")${PLAIN}\n" "mirror_list_labels"
-            SOURCE_REGISTRY="${_SELECT_RESULT%%@@*}"
-            echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}Docker Registry: $(echo "${_SELECT_RESULT#*@@}" | sed 's|（推荐）||g; s|（推薦）||g')${PLAIN}"
-        else
-            echo ''
-            print_mirrors_list "${mirror_list_name}" 45 "mirror_list_labels"
-            local CHOICE_C="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.dockerRegistry.selectAndInput") [ 1-$(eval echo \${#${mirror_list_name}[@]}) ]：${PLAIN}")"
-            while true; do
-                read -rp "${CHOICE_C}" INPUT
-                case "${INPUT}" in
-                [1-9] | [1-9][0-9] | [1-9][0-9][0-9])
-                    local tmp_result="$(eval echo \${${mirror_list_name}[$(($INPUT - 1))]})"
-                    if [[ -z "${tmp_result}" ]]; then
-                        echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
-                    else
-                        SOURCE_REGISTRY="${tmp_result}"
-                        break
-                    fi
-                    ;;
-                *)
-                    echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
-                    ;;
-                esac
-            done
-        fi
+        [[ "${ONLY_REGISTRY}" != "true" ]] && sleep 1 >/dev/null 2>&1
+        select_from_mirror_list "mirror_list_registry" "mirrors.registry" "$(msg "interaction.source.dockerRegistry.select")" 45 "SOURCE_REGISTRY" "Docker Registry: " "$(msg "interaction.source.dockerRegistry.selectAndInput")"
     fi
 }
 
@@ -1174,7 +1232,12 @@ function install_dependency_packages() {
             ;;
         *)
             if [[ "${package_manager}" == "dnf" ]]; then
-                commands+=("${package_manager} install -y dnf-plugins-core")
+                if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_FEDORA}" && "${SYSTEM_VERSION_ID_MAJOR}" -ge 45 ]]; then
+                    # 自 Fedora 45 起使用 DNF5，config-manager 由 dnf5-plugins 提供
+                    commands+=("${package_manager} install -y dnf5-plugins")
+                else
+                    commands+=("${package_manager} install -y dnf-plugins-core")
+                fi
             else
                 commands+=("${package_manager} install -y yum-utils device-mapper-persistent-data lvm2")
             fi
@@ -1246,7 +1309,12 @@ Signed-By: ${file_keyring}" >$File_DockerSources
             ;;
         *)
             if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_FEDORA}" ]]; then
-                dnf-3 config-manager -y --add-repo "${repo_file_url}"
+                if [[ "${SYSTEM_VERSION_ID_MAJOR}" -ge 45 ]]; then
+                    # 自 Fedora 45 起 DNF4 不再作为系统包管理器，改用 DNF5 语法
+                    dnf config-manager addrepo --from-repofile="${repo_file_url}" --overwrite
+                else
+                    dnf-3 config-manager -y --add-repo "${repo_file_url}"
+                fi
             else
                 if [[ "${package_manager}" == "dnf" ]]; then
                     dnf config-manager -y --add-repo "${repo_file_url}"
@@ -2261,6 +2329,24 @@ function msg() {
     echo "${text}"
 }
 
+## 检测是否运行在本地虚拟控制台（TTY）
+# 本地虚拟控制台通常无法渲染中文字体，因此需要与伪终端（PTY，如 SSH、终端模拟器）区分开
+function is_local_tty() {
+    local tty_path
+    tty_path="$(tty 2>/dev/null)" || return 1
+    [[ "${tty_path}" =~ ^/dev/(tty[0-9]+|console)$ ]]
+}
+
+## 获取启动时的默认显示语言
+# 在本地虚拟控制台（TTY）中自动使用英文，其余环境使用默认语言
+function get_startup_language() {
+    if is_local_tty; then
+        echo 'en'
+    else
+        echo "${MESSAGE_LANG_DEFAULT}"
+    fi
+}
+
 function init_msg_pack() {
     function load_pack() {
         local func_name="${1}"
@@ -2335,6 +2421,9 @@ function msg_pack_zh_hans() {
         ['interaction.source.type.select']='请选择 Docker CE 源的网络地址(访问方式)：'
         ['interaction.source.type.usePublicAddress']='默认使用 Docker CE 源的公网地址，是否继续'
         ['interaction.source.dockerCE.select']='请选择你想使用的 Docker CE 源：'
+        ['interaction.source.autoDetect']='自动检测'
+        ['autoDetect.running']='正在检测镜像站速度，请稍候...'
+        ['autoDetect.failed']='自动检测未找到可用镜像，已回退至 {}'
         ['interaction.source.dockerCE.selectAndInput']='请选择并输入你想使用的 Docker CE 源'
         ['interaction.source.dockerRegistry.select']='请选择你想使用的 Docker Registry 源：'
         ['interaction.source.dockerRegistry.selectAndInput']='请选择并输入你想使用的 Docker Registry 源'
@@ -2489,6 +2578,9 @@ function msg_pack_zh_hant() {
         ['interaction.source.type.select']='請選擇 Docker CE 源的網路位址(存取方式)：'
         ['interaction.source.type.usePublicAddress']='預設使用 Docker CE 源的公網位址，是否繼續'
         ['interaction.source.dockerCE.select']='請選擇你想使用的 Docker CE 源：'
+        ['interaction.source.autoDetect']='自動檢測'
+        ['autoDetect.running']='正在檢測鏡像站速度，請稍候...'
+        ['autoDetect.failed']='自動檢測未找到可用鏡像，已回退至 {}'
         ['interaction.source.dockerCE.selectAndInput']='請選擇並輸入你想使用的 Docker CE 源'
         ['interaction.source.dockerRegistry.select']='請選擇你想使用的 Docker Registry 源：'
         ['interaction.source.dockerRegistry.selectAndInput']='請選擇並輸入你想使用的 Docker Registry 源'
@@ -2644,6 +2736,9 @@ function msg_pack_en() {
         ['interaction.source.type.select']='Please select network address (access method) for Docker CE mirror:'
         ['interaction.source.type.usePublicAddress']='Use public network address for Docker CE mirror by default, continue'
         ['interaction.source.dockerCE.select']='Please select the Docker CE mirror you want to use:'
+        ['interaction.source.autoDetect']='Auto-detect'
+        ['autoDetect.running']='Testing mirror speed, please wait...'
+        ['autoDetect.failed']='Auto-detect found no available mirror, falling back to {}'
         ['interaction.source.dockerCE.selectAndInput']='Please select and enter the Docker CE mirror you want to use'
         ['interaction.source.dockerRegistry.select']='Please select the Docker Registry mirror you want to use:'
         ['interaction.source.dockerRegistry.selectAndInput']='Please select and enter the Docker Registry mirror you want to use'
@@ -2743,6 +2838,6 @@ Issue Report {}'
     )
 }
 
-init_msg_pack
+init_msg_pack "$(get_startup_language)"
 handle_command_options "$@"
 main
