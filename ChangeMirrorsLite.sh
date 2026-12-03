@@ -1088,12 +1088,6 @@ function remove_original_mirrors() {
                     $File_AptSourceList
             fi
         fi
-        ## 禁用 cdrom 安装介质软件源，避免 apt 更新时报错
-        local apt_source_file
-        for apt_source_file in "${File_AptSourceList}" "${Dir_AptAdditionalSources}"/*.list; do
-            [ -s "${apt_source_file}" ] || continue
-            sed -i -E 's|^([[:space:]]*deb([[:space:]]+\[[^]]*\])?[[:space:]]+cdrom:)|#\1|' "${apt_source_file}"
-        done
         # Armbian
         [ -f "${File_ArmbianRelease}" ] && clear_file $File_ArmbianSourceList
         # Proxmox VE
