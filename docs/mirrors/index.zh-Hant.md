@@ -18,12 +18,15 @@ search:
 
     如果這裡沒有想使用的鏡像站，那可以看看其它運行模式和命令選項。鏡像站的速度分為同步刷新速度和用戶下載速度，後者才是關鍵，具體請結合實際地理位置選擇嘗試，也可以透過[輔助工具網站](#工具網站)進行一些測試。
 
-    :material-thumb-up-outline: 使用建議：速度上推薦 `中科大`、`字節(火山引擎)`，地域相容性上推薦 `阿里雲`、`騰訊雲`，軟體源種類上推薦 `南京大學`、`中科院`，境外、海外或複雜網路環境下不建議使用 `清華(TUNA)` 等容易阻斷的鏡像站。
+    :material-thumb-up-outline: 使用建議：速度上推薦 `中科大`、`字節(火山引擎)`，地域相容性上推薦 `阿里雲`、`騰訊雲`，軟體源種類上推薦 `南京大學`、`中科院`，教育網環境推薦 `教育網聯合鏡像站(MirrorZ)`，境外、海外或複雜網路環境下不建議使用 `清華(TUNA)` 等容易阻斷的鏡像站。
+
+    `教育網聯合鏡像站 (MirrorZ)` 是一個索引與跳轉服務，會根據訪問者的網路環境以 302 重新導向至就近的教育網鏡像站，因此實際下載速度取決於被分配到的鏡像站，另外該站不提供 rsync 協議。
 
 ??? note "中國大陸教育網（點擊展開查看）"
 
     | 鏡像站名稱 | 鏡像站位址 |
     | :- | :-: |
+    | 教育網聯合鏡像站 (MirrorZ) | [mirrors.cernet.edu.cn](https://mirrors.cernet.edu.cn "https://mirrors.cernet.edu.cn") |
     | 北京大學 | [mirrors.pku.edu.cn](https://mirrors.pku.edu.cn "https://mirrors.pku.edu.cn") |
     | 北京外國語大學 | [mirrors.bfsu.edu.cn](https://mirrors.bfsu.edu.cn "https://mirrors.bfsu.edu.cn") |
     | 重慶大學 | [mirrors.cqu.edu.cn](https://mirrors.cqu.edu.cn "https://mirrors.cqu.edu.cn") |

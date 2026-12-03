@@ -18,12 +18,15 @@ search:
 
     If you can't find the mirror site you want to use here, you can check other modes and command options. The speed of a mirror site is divided into synchronization speed and user download speed, with the latter being the key. Please choose and try according to your actual geographic location. You can also use [auxiliary tool websites](#tool-websites) for testing.
 
-    :material-thumb-up-outline: Usage suggestions: For speed, we recommend `USTC` and `ByteDance (Volcengine)`; for regional compatibility, `Aliyun` and `Tencent Cloud`; for repository variety, `Nanjing University` and `CAS`. For overseas or complex network environments, it is not recommended to use mirrors like `Tsinghua (TUNA)` that are prone to blocking.
+    :material-thumb-up-outline: Usage suggestions: For speed, we recommend `USTC` and `ByteDance (Volcengine)`; for regional compatibility, `Aliyun` and `Tencent Cloud`; for repository variety, `Nanjing University` and `CAS`; for CERNET environments, `MirrorZ`. For overseas or complex network environments, it is not recommended to use mirrors like `Tsinghua (TUNA)` that are prone to blocking.
+
+    `MirrorZ` is an index and redirect service that 302-redirects visitors to a nearby CERNET mirror site based on their network environment, so the actual download speed depends on the mirror it assigns. It does not provide the rsync protocol.
 
 ??? note "China Education Network (Click to expand)"
 
     | Mirror Name | Mirror URL |
     | :- | :-: |
+    | MirrorZ (CERNET Joint Mirror Site) | [mirrors.cernet.edu.cn](https://mirrors.cernet.edu.cn "https://mirrors.cernet.edu.cn") |
     | Peking University | [mirrors.pku.edu.cn](https://mirrors.pku.edu.cn "https://mirrors.pku.edu.cn") |
     | Beijing Foreign Studies University | [mirrors.bfsu.edu.cn](https://mirrors.bfsu.edu.cn "https://mirrors.bfsu.edu.cn") |
     | Chongqing University | [mirrors.cqu.edu.cn](https://mirrors.cqu.edu.cn "https://mirrors.cqu.edu.cn") |
