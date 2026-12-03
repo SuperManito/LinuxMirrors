@@ -3,9 +3,6 @@ site/
 dist/
 node_modules
 
-# Build output (not uploaded by default)
-release/
-
 # local env files
 .env.local
 .env.*.local
