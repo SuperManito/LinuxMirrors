@@ -705,7 +705,7 @@ Below are some advanced usage examples
 
 - ### I18n (Internationalization)
 
-    The script provides multi-language support. Currently, there are three built-in display languages: `简体中文`、`繁體中文`、`English`. The default is `简体中文`. When running in a local virtual console (TTY), the script automatically uses `English`, since such environments usually cannot render Chinese fonts correctly.
+    The script provides multi-language support. Currently, there are three built-in display languages: `简体中文`、`繁體中文`、`English`. The default is `简体中文`.
 
     - #### Specify Language
 

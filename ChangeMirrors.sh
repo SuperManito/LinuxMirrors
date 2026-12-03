@@ -1196,61 +1196,6 @@ function choose_display_language() {
     init_msg_pack "${result}"
 }
 
-## 测速并自动选择最快的镜像站
-function auto_detect_fastest_mirror() {
-    local list_name="$1"
-    local -a values=()
-    eval "values=(\"\${${list_name}[@]}\")"
-    local total=${#values[@]}
-    local tmp_dir="$(mktemp -d 2>/dev/null)"
-    if [[ -z "${tmp_dir}" ]]; then
-        tmp_dir="/tmp/linuxmirrors-speed.$$"
-        mkdir -p "${tmp_dir}"
-    fi
-    local i host
-    if command_exists curl; then
-        for ((i = 0; i < total; i++)); do
-            host="${values[i]}"
-            [[ "${host}" == "__OFFICIAL_SOURCE_TAG__" || "${host}" == "__AUTO_DETECT_TAG__" ]] && continue
-            (
-                local result
-                if result="$(curl -o /dev/null -s -w '%{time_connect}' --connect-timeout 3 --max-time 5 "https://${host}" 2>/dev/null)"; then
-                    printf '%s %s\n' "$(awk -v t="${result}" 'BEGIN{printf "%d", t*1000000}')" "${i}" >"${tmp_dir}/${i}.speed"
-                fi
-            ) &
-        done
-    elif command_exists timeout; then
-        for ((i = 0; i < total; i++)); do
-            host="${values[i]}"
-            [[ "${host}" == "__OFFICIAL_SOURCE_TAG__" || "${host}" == "__AUTO_DETECT_TAG__" ]] && continue
-            (
-                local host_only="${host%%/*}" start end
-                start="$(date +%s%N)"
-                if timeout 3 bash -c "exec 3<>/dev/tcp/${host_only}/443" 2>/dev/null; then
-                    end="$(date +%s%N)"
-                    printf '%s %s\n' "$(((end - start) / 1000))" "${i}" >"${tmp_dir}/${i}.speed"
-                fi
-            ) &
-        done
-    else
-        rm -rf "${tmp_dir}"
-        return 1
-    fi
-    wait
-    local best="" best_latency="" f latency idx
-    for f in "${tmp_dir}"/*.speed; do
-        [[ -s "${f}" ]] || continue
-        read -r latency idx <"${f}"
-        if [[ -z "${best_latency}" ]] || ((latency < best_latency)); then
-            best_latency="${latency}"
-            best="${values[idx]}"
-        fi
-    done
-    rm -rf "${tmp_dir}"
-    [[ -n "${best}" ]] || return 1
-    echo "${best}"
-}
-
 ## 选择软件源
 function choose_mirrors() {
     ## 打印软件源列表
@@ -1384,51 +1329,31 @@ function choose_mirrors() {
             fi
         done
 
-        ## 构造带「自动检测」选项的显示列表
-        local -a mirror_list_display=()
-        eval "mirror_list_display=(\"__AUTO_DETECT_TAG__\" \"\${${mirror_list_name}[@]}\")"
-        local -a mirror_list_display_labels=("$(msg "interaction.source.autoDetect")" "${mirror_list_labels[@]}")
-        local selected_value selected_label
         if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
-            interactive_select_list "mirror_list_display" "\n ${BOLD}$(msg "interaction.source.select")${PLAIN}\n" "mirror_list_display_labels"
-            selected_value="${_SELECT_RESULT%%@@*}"
-            selected_label="${_SELECT_RESULT#*@@}"
+            interactive_select_list "${mirror_list_name}" "\n ${BOLD}$(msg "interaction.source.select")${PLAIN}\n" "mirror_list_labels"
+            SOURCE="${_SELECT_RESULT%%@@*}"
+            echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${_SELECT_RESULT#*@@}${PLAIN}" | sed "s| · |-|g"
         else
             echo ''
-            print_mirrors_list "mirror_list_display" "${mirror_list_print_length}" "mirror_list_display_labels"
-            local CHOICE="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.selectAndInput") [ 1-${#mirror_list_display[@]} ]：${PLAIN}")"
+            print_mirrors_list "${mirror_list_name}" "${mirror_list_print_length}" "mirror_list_labels"
+            local CHOICE="$(echo -e "\n${BOLD}└─ $(msg "interaction.source.selectAndInput") [ 1-$(eval echo \${#${mirror_list_name}[@]}) ]：${PLAIN}")"
             while true; do
                 read -rp "${CHOICE}" INPUT
                 case "${INPUT}" in
                 [1-9] | [1-9][0-9] | [1-9][0-9][0-9])
-                    if [[ "${INPUT}" -le "${#mirror_list_display[@]}" ]]; then
-                        selected_value="${mirror_list_display[$((INPUT - 1))]}"
-                        selected_label="${mirror_list_display_labels[$((INPUT - 1))]}"
+                    local tmp_result="$(eval echo \${${mirror_list_name}[$((INPUT - 1))]})"
+                    if [[ -z "${tmp_result}" ]]; then
+                        echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
+                    else
+                        SOURCE="${tmp_result}"
                         break
                     fi
-                    echo -e "\n$WARN $(msg "warn.needValidNumberIndex")"
                     ;;
                 *)
                     echo -e "\n$WARN $(msg "warn.needInputNumberIndex")"
                     ;;
                 esac
             done
-        fi
-
-        if [[ "${selected_value}" == "__AUTO_DETECT_TAG__" ]]; then
-            echo -e "\n${WORKING} $(msg "autoDetect.running")"
-            SOURCE="$(auto_detect_fastest_mirror "${mirror_list_name}")"
-            if [[ -z "${SOURCE}" ]]; then
-                SOURCE="${mirror_list_display[1]}"
-                echo -e "\n$WARN $(msg "autoDetect.failed" "${SOURCE}")"
-            else
-                echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${SOURCE}${PLAIN}"
-            fi
-        else
-            SOURCE="${selected_value}"
-            if [[ "${CAN_USE_ADVANCED_INTERACTIVE_SELECTION}" == "true" ]]; then
-                echo -e "\n${GREEN}➜${PLAIN}  ${BOLD}${selected_label}${PLAIN}" | sed "s| · |-|g"
-            fi
         fi
 
         ## 使用官方源
@@ -8412,9 +8337,6 @@ function msg_pack_zh_hans() {
         ['interaction.source.type.select']='请选择软件源的网络地址(访问方式)：'
         ['interaction.source.type.usePublicAddress']='默认使用软件源的公网地址，是否继续'
         ['interaction.source.select']='请选择你想使用的软件源：'
-        ['interaction.source.autoDetect']='自动检测'
-        ['autoDetect.running']='正在检测镜像站速度，请稍候...'
-        ['autoDetect.failed']='自动检测未找到可用镜像，已回退至 {}'
         ['interaction.source.selectAndInput']='请选择并输入你想使用的软件源'
         ['interaction.protocol.select']='请选择软件源网络协议：'
         ['interaction.protocol.useHttp']='软件源是否使用 HTTP 协议'
@@ -8633,9 +8555,6 @@ function msg_pack_zh_hant() {
         ['interaction.source.type.select']='請選擇軟體源的網路地址（存取方式）：'
         ['interaction.source.type.usePublicAddress']='預設使用軟體源的外網地址，是否繼續'
         ['interaction.source.select']='請選擇你想使用的軟體源：'
-        ['interaction.source.autoDetect']='自動檢測'
-        ['autoDetect.running']='正在檢測鏡像站速度，請稍候...'
-        ['autoDetect.failed']='自動檢測未找到可用鏡像，已回退至 {}'
         ['interaction.source.selectAndInput']='請選擇並輸入你想使用的軟體源'
         ['interaction.protocol.select']='請選擇軟體源網路協定：'
         ['interaction.protocol.useHttp']='軟體源是否使用 HTTP 协议'
@@ -8854,9 +8773,6 @@ function msg_pack_en() {
         ['interaction.source.type.select']='Please select network address (access method) for mirror:'
         ['interaction.source.type.usePublicAddress']='Use public network address for mirror by default, continue'
         ['interaction.source.select']='Please select the mirror you want to use:'
-        ['interaction.source.autoDetect']='Auto-detect'
-        ['autoDetect.running']='Testing mirror speed, please wait...'
-        ['autoDetect.failed']='Auto-detect found no available mirror, falling back to {}'
         ['interaction.source.selectAndInput']='Please select and enter the mirror you want to use'
         ['interaction.protocol.select']='Please select network protocol for mirror:'
         ['interaction.protocol.useHttp']='Use HTTP protocol for mirror'
