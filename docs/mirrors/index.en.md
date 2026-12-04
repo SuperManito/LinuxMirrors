@@ -47,6 +47,7 @@ search:
     | Northwest A&F University | [mirrors.nwafu.edu.cn](https://mirrors.nwafu.edu.cn "https://mirrors.nwafu.edu.cn") |
     | Zhejiang University | [mirrors.zju.edu.cn](https://mirrors.zju.edu.cn "https://mirrors.zju.edu.cn") |
     | University of Science and Technology of China | [mirrors.ustc.edu.cn](https://mirrors.ustc.edu.cn "https://mirrors.ustc.edu.cn") |
+    | MirrorZ (CERNET Joint Mirror Site) | [mirrors.cernet.edu.cn](https://mirrors.cernet.edu.cn "https://mirrors.cernet.edu.cn") |
 
 ## Overseas And International Regions :flag-world-map:
 

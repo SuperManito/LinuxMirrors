@@ -58,6 +58,7 @@ mirror_list_edu=(
     "mirrors.nwafu.edu.cn"
     "mirrors.zju.edu.cn"
     "mirrors.ustc.edu.cn"
+    "mirrors.cernet.edu.cn"
     "__OFFICIAL_SOURCE_TAG__"
 )
 # 境外以及海外地区
@@ -8421,7 +8422,8 @@ function msg_pack_zh_hans() {
         ['mirrors.edu.20']='西北农林科技大学'
         ['mirrors.edu.21']='浙江大学'
         ['mirrors.edu.22']='中国科学技术大学'
-        ['mirrors.edu.23']='官方源'
+        ['mirrors.edu.23']='教育网联合镜像站'
+        ['mirrors.edu.24']='官方源'
         ['mirrors.abroad.0']='亚洲 · xTom · 香港'
         ['mirrors.abroad.1']='亚洲 · 01Link · 香港'
         ['mirrors.abroad.2']='亚洲 · 新加坡国立大学(NUS) · 新加坡'
@@ -8639,7 +8641,8 @@ function msg_pack_zh_hant() {
         ['mirrors.edu.20']='西北農林科技大學'
         ['mirrors.edu.21']='浙江大學'
         ['mirrors.edu.22']='中國科學技術大學'
-        ['mirrors.edu.23']='官方源'
+        ['mirrors.edu.23']='教育網聯合鏡像站'
+        ['mirrors.edu.24']='官方源'
         ['mirrors.abroad.0']='亞洲 · xTom · 香港'
         ['mirrors.abroad.1']='亞洲 · 01Link · 香港'
         ['mirrors.abroad.2']='亞洲 · 新加坡國立大學(NUS) · 新加坡'
@@ -8857,7 +8860,8 @@ Issue Report {}'
         ['mirrors.edu.20']='Northwest A&F University'
         ['mirrors.edu.21']='Zhejiang University'
         ['mirrors.edu.22']='University of Science and Technology of China'
-        ['mirrors.edu.23']='Official Source'
+        ['mirrors.edu.23']='MirrorZ'
+        ['mirrors.edu.24']='Official Source'
         ['mirrors.abroad.0']='AS · xTom · Hong Kong'
         ['mirrors.abroad.1']='AS · 01Link · Hong Kong'
         ['mirrors.abroad.2']='AS · National University of Singapore (NUS) · Singapore'

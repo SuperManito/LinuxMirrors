@@ -47,6 +47,7 @@ search:
     | 西北农林科技大学 | [mirrors.nwafu.edu.cn](https://mirrors.nwafu.edu.cn "https://mirrors.nwafu.edu.cn") |
     | 浙江大学 | [mirrors.zju.edu.cn](https://mirrors.zju.edu.cn "https://mirrors.zju.edu.cn") |
     | 中国科学技术大学 | [mirrors.ustc.edu.cn](https://mirrors.ustc.edu.cn "https://mirrors.ustc.edu.cn") |
+    | 教育网联合镜像站 (MirrorZ) | [mirrors.cernet.edu.cn](https://mirrors.cernet.edu.cn "https://mirrors.cernet.edu.cn") |
 
 ## 境外以及海外地区 :flag-world-map:
 
