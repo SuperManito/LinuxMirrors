@@ -14,7 +14,7 @@ search:
 
 ???+ question "使用幫助"
 
-    :supported: 支援 &nbsp;&nbsp; :unsupport: 不支援 &nbsp;&nbsp; :incompatible: 不相容，表示鏡像站上的倉庫目錄命名不符合腳本預設規則但可以透過命令選項來使用，關於具體用法範例和各作業系統所使用的預設分支名稱[請參見此處](../use/index.md#指定軟體源倉庫目錄)。
+    :supported: 支援 &nbsp;&nbsp; :unsupport: 不支援 &nbsp;&nbsp; :incompatible: 不相容，表示鏡像站上的倉庫目錄命名不符合腳本預設規則但可以透過命令選項來使用，關於具體用法範例和各作業系統所使用的預設分支名稱[請參見此處](../use/index.zh-Hant.md#指定軟體源倉庫目錄)。
 
     如果這裡沒有想使用的鏡像站，那可以看看其它運行模式和命令選項。鏡像站的速度分為同步刷新速度和用戶下載速度，後者才是關鍵，具體請結合實際地理位置選擇嘗試，也可以透過[輔助工具網站](#工具網站)進行一些測試。
 
@@ -233,7 +233,7 @@ search:
 <button class="md-button" title="https://tools.ipip.net/traceroute.php" onclick="window.open('https://tools.ipip.net/traceroute.php')">Tracert 路由追蹤測試</button>
 <button class="md-button" title="https://www.guokeyun.com/ipv6Monitor.html" onclick="window.open('https://www.guokeyun.com/ipv6Monitor.html')">IPv6 接取測試</button>
 
-!!! tip "該頁面顯示的皆為腳本預設提供可供選擇的軟體源位址，如果沒有找到你想使用的也沒有關係，腳本支援命令選項可自定義使用，詳見[進階用法](../use/index.md#命令選項進階用法)"
+!!! tip "該頁面顯示的皆為腳本預設提供可供選擇的軟體源位址，如果沒有找到你想使用的也沒有關係，腳本支援命令選項可自定義使用，詳見[進階用法](../use/index.zh-Hant.md#命令選項進階用法)"
 
 ---
 
