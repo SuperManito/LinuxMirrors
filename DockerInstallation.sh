@@ -1,6 +1,6 @@
 #!/bin/bash
 ## Author: SuperManito
-## Modified: 2026-11-19
+## Modified: 2026-12-07
 ## License: MIT
 ## GitHub: https://github.com/SuperManito/LinuxMirrors
 ## Website: https://linuxmirrors.cn
@@ -1168,18 +1168,11 @@ function install_dependency_packages() {
         commands+=("${package_manager} install -y ca-certificates curl")
         ;;
     "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}" | "${SYSTEM_TENCENTOS}" | "${SYSTEM_KYLIN_SERVER}")
-        case "${SYSTEM_VERSION_ID_MAJOR}" in
-        7)
+        if [[ "${package_manager}" == "dnf" ]]; then
+            commands+=("${package_manager} install -y dnf-plugins-core")
+        else
             commands+=("${package_manager} install -y yum-utils device-mapper-persistent-data lvm2")
-            ;;
-        *)
-            if [[ "${package_manager}" == "dnf" ]]; then
-                commands+=("${package_manager} install -y dnf-plugins-core")
-            else
-                commands+=("${package_manager} install -y yum-utils device-mapper-persistent-data lvm2")
-            fi
-            ;;
-        esac
+        fi
         ;;
     esac
     if [[ "${PURE_MODE}" == "true" ]]; then
@@ -1240,22 +1233,15 @@ Signed-By: ${file_keyring}" >$File_DockerSources
     "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}" | "${SYSTEM_TENCENTOS}" | "${SYSTEM_KYLIN_SERVER}")
         local repo_file_url="${WEB_PROTOCOL}://${SOURCE}/linux/${SOURCE_BRANCH}/docker-ce.repo"
         local package_manager="$(get_package_manager)"
-        case "${SYSTEM_VERSION_ID_MAJOR}" in
-        7)
-            yum-config-manager -y --add-repo "${repo_file_url}"
-            ;;
-        *)
-            if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_FEDORA}" ]]; then
-                dnf-3 config-manager -y --add-repo "${repo_file_url}"
+        if [[ "${package_manager}" == "dnf" ]]; then
+            if command_exists dnf5; then
+                dnf5 -y config-manager addrepo --overwrite --from-repofile="${repo_file_url}"
             else
-                if [[ "${package_manager}" == "dnf" ]]; then
-                    dnf config-manager -y --add-repo "${repo_file_url}"
-                else
-                    yum-config-manager -y --add-repo "${repo_file_url}"
-                fi
+                dnf config-manager -y --add-repo "${repo_file_url}"
             fi
-            ;;
-        esac
+        else
+            yum-config-manager -y --add-repo "${repo_file_url}"
+        fi
         sed -e "s|https://download.docker.com|${WEB_PROTOCOL}://${SOURCE}|g" \
             -e "s|http[s]\?://.*/linux/${SOURCE_BRANCH}/|${WEB_PROTOCOL}://${SOURCE}/linux/${SOURCE_BRANCH}/|g" \
             -i \
@@ -1848,17 +1834,14 @@ function check_installed_result() {
 
 ## 选择系统包管理器
 function get_package_manager() {
-    local command="yum"
+    local command="dnf"
     case "${SYSTEM_JUDGMENT}" in
-    "${SYSTEM_RHEL}" | "${SYSTEM_CENTOS_STREAM}" | "${SYSTEM_ROCKY}" | "${SYSTEM_ALMALINUX}" | "${SYSTEM_ORACLE}")
+    "${SYSTEM_RHEL}" | "${SYSTEM_CENTOS}" | "${SYSTEM_CENTOS_STREAM}" | "${SYSTEM_ROCKY}" | "${SYSTEM_ALMALINUX}" | "${SYSTEM_ORACLE}")
         case "${SYSTEM_VERSION_ID_MAJOR}" in
-        9 | 10)
-            command="dnf"
+        7 | 8)
+            command="yum"
             ;;
         esac
-        ;;
-    "${SYSTEM_FEDORA}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}" | "${SYSTEM_TENCENTOS}" | "${SYSTEM_KYLIN_SERVER}")
-        command="dnf"
         ;;
     esac
     echo "${command}"

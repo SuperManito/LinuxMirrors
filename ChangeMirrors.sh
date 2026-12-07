@@ -1,6 +1,6 @@
 #!/bin/bash
 ## Author: SuperManito
-## Modified: 2026-11-19
+## Modified: 2026-12-07
 ## License: MIT
 ## GitHub: https://github.com/SuperManito/LinuxMirrors
 ## Website: https://linuxmirrors.cn
@@ -231,6 +231,8 @@ Dir_GentooReposConf=/etc/portage/repos.conf
 Dir_NixConfig=/etc/nix
 Dir_XbpsRepos=/etc/xbps.d
 Dir_XbpsReposBackup=$Dir_XbpsRepos.bak
+Dir_Dnf5Repos=/usr/share/dnf5/repos.d
+Dir_Dnf5ReposBackup=$Dir_Dnf5Repos.bak
 File_AptSourceList=/etc/apt/sources.list
 File_AptSourceListBackup=$File_AptSourceList.bak
 File_DebianSources=$Dir_AptAdditionalSources/debian.sources
@@ -974,6 +976,19 @@ function collect_system_info() {
     if [[ "${is_supported}" == "false" ]]; then
         unsupport_system_error "$(msg "error.unsupportVersion")"
     fi
+    ## 判定当前系统使用的软件源目录（红帽及衍生派系）
+    case "${SYSTEM_FACTIONS}" in
+    "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}")
+        Dir_CurrentRepos="${Dir_YumRepos}"
+        Dir_CurrentReposBackup="${Dir_YumReposBackup}"
+
+        if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_FEDORA}" && "${SYSTEM_VERSION_ID_MAJOR}" -ge 45 ]]; then
+            # 自 Fedora 45 起使用 dnf5 软件源目录
+            Dir_CurrentRepos="${Dir_Dnf5Repos}"
+            Dir_CurrentReposBackup="${Dir_Dnf5ReposBackup}"
+        fi
+        ;;
+    esac
     ## 判定系统处理器架构
     DEVICE_ARCH_RAW="$(uname -m)"
     case "${DEVICE_ARCH_RAW}" in
@@ -1615,8 +1630,8 @@ function backup_original_mirrors() {
             fi
             ;;
         "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}")
-            # /etc/yum.repos.d
-            backup_dir $Dir_YumRepos $Dir_YumReposBackup
+            # /etc/yum.repos.d | /usr/share/dnf5/repos.d
+            backup_dir $Dir_CurrentRepos $Dir_CurrentReposBackup
             ;;
         "${SYSTEM_OPENSUSE}")
             # /etc/zypp/repos.d
@@ -1707,8 +1722,8 @@ function remove_original_mirrors() {
         [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_RASPBERRY_PI_OS}" ]] && clear_file $File_RaspberryPiSourceList
         ;;
     "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}")
-        if [ ! -d "${Dir_YumRepos}" ]; then
-            mkdir -p "${Dir_YumRepos}"
+        if [ ! -d "${Dir_CurrentRepos}" ]; then
+            mkdir -p "${Dir_CurrentRepos}"
             return
         fi
         local -a repo_patterns=()
@@ -1721,6 +1736,14 @@ function remove_original_mirrors() {
                 "fedora-updates-modular.repo"
                 "fedora-updates-testing-modular.repo"
             )
+            # 自 Fedora 45 起使用 dnf5 软件源目录（注：用于升级系统版本后清理）
+            if [[ "${SYSTEM_VERSION_ID_MAJOR}" -ge 45 ]]; then
+                for pattern in "${repo_patterns[@]}"; do
+                    if [[ -n "$pattern" ]]; then
+                        eval "rm -rf $Dir_YumRepos/$pattern"
+                    fi
+                done
+            fi
         else
             if [[ "${ONLY_EPEL}" != "false" ]]; then
                 return
@@ -1803,7 +1826,7 @@ function remove_original_mirrors() {
         fi
         for pattern in "${repo_patterns[@]}"; do
             if [[ -n "$pattern" ]]; then
-                eval "rm -rf $Dir_YumRepos/$pattern"
+                eval "rm -rf $Dir_CurrentRepos/$pattern"
             fi
         done
         ;;
@@ -1903,7 +1926,7 @@ function change_mirrors_main() {
                 fi
                 ;;
             "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}")
-                diff_dir $Dir_YumReposBackup $Dir_YumRepos
+                diff_dir $Dir_CurrentReposBackup $Dir_CurrentRepos
                 ;;
             "${SYSTEM_OPENSUSE}")
                 diff_dir $Dir_ZYppReposBackup $Dir_ZYppRepos
@@ -2753,7 +2776,7 @@ function change_mirrors_RedHat() {
     fi
 
     ## 修改源
-    cd $Dir_YumRepos
+    cd $Dir_CurrentRepos
     case "${SYSTEM_JUDGMENT}" in
     "${SYSTEM_RHEL}")
         case "${SYSTEM_VERSION_ID_MAJOR}" in
@@ -3006,7 +3029,7 @@ function change_mirrors_openEuler() {
     [[ "${USE_OFFICIAL_SOURCE}" == "true" ]] && return
 
     ## 修改源
-    cd $Dir_YumRepos
+    cd $Dir_CurrentRepos
     sed -e "s|^baseurl=https|baseurl=${WEB_PROTOCOL}|g" \
         -e "s|repo.openeuler.org|${SOURCE}/${SOURCE_BRANCH}|g" \
         -i \
@@ -3021,7 +3044,7 @@ function change_mirrors_OpenCloudOS() {
     [[ "${USE_OFFICIAL_SOURCE}" == "true" ]] && return
 
     ## 修改源
-    cd $Dir_YumRepos
+    cd $Dir_CurrentRepos
     if [[ "${SYSTEM_VERSION_ID}" == 23 ]]; then
         sed -e "s|^baseurl=https|baseurl=${WEB_PROTOCOL}|g" \
             -e "s|mirrors.opencloudos.tech/opencloudos-stream|${SOURCE}/${SOURCE_BRANCH}|g" \
@@ -3066,7 +3089,7 @@ function change_mirrors_AnolisOS() {
     [[ "${USE_OFFICIAL_SOURCE}" == "true" ]] && return
 
     ## 修改源
-    cd $Dir_YumRepos
+    cd $Dir_CurrentRepos
     # Anolis OS 仓库配置特殊，baseurl 同时使用 http 和 https 协议，gpgkey 同时使用软件源仓库远程路径和本地路径
     case "${SYSTEM_VERSION_ID_MAJOR}" in
     23)
@@ -3346,16 +3369,16 @@ function change_mirrors_or_install_EPEL() {
             ;;
         esac
         eval $package_manager install -y https://mirrors.cloud.tencent.com/${package_path}.noarch.rpm
-        rm -rf $Dir_YumRepos/epel*
+        rm -rf $Dir_CurrentRepos/epel*
     fi
     ## 删除原有 repo 源文件
-    if [ -d "${Dir_YumRepos}" ]; then
-        ls $Dir_YumRepos | grep epel -q
-        [ $? -eq 0 ] && rm -rf $Dir_YumRepos/epel*
+    if [ -d "${Dir_CurrentRepos}" ]; then
+        ls $Dir_CurrentRepos | grep epel -q
+        [ $? -eq 0 ] && rm -rf $Dir_CurrentRepos/epel*
     fi
-    if [ -d "${Dir_YumReposBackup}" ]; then
-        ls $Dir_YumReposBackup | grep epel -q
-        [ $? -eq 0 ] && rm -rf $Dir_YumReposBackup/epel*
+    if [ -d "${Dir_CurrentReposBackup}" ]; then
+        ls $Dir_CurrentReposBackup | grep epel -q
+        [ $? -eq 0 ] && rm -rf $Dir_CurrentReposBackup/epel*
     fi
     ## 生成 repo 源文件
     gen_repo_files EPEL "${SYSTEM_VERSION_ID_MAJOR}"
@@ -3382,7 +3405,7 @@ function change_mirrors_or_install_EPEL() {
         -e "s|^metalink=|#metalink=|g" \
         -e "s|download.example/pub/epel|${SOURCE_EPEL:-${SOURCE}}/${SOURCE_EPEL_BRANCH:-"epel"}|g" \
         -i \
-        $Dir_YumRepos/epel*
+        $Dir_CurrentRepos/epel*
     ## 启用所需的仓库（EPEL 需要结合 PowerTools / CRB 使用）
     case "${epel_version}" in
     9 | 10)
@@ -3396,17 +3419,14 @@ function change_mirrors_or_install_EPEL() {
 
 ## 选择系统包管理器
 function get_package_manager() {
-    local command="yum"
+    local command="dnf"
     case "${SYSTEM_JUDGMENT}" in
-    "${SYSTEM_RHEL}" | "${SYSTEM_CENTOS_STREAM}" | "${SYSTEM_ROCKY}" | "${SYSTEM_ALMALINUX}" | "${SYSTEM_ORACLE}")
+    "${SYSTEM_RHEL}" | "${SYSTEM_CENTOS}" | "${SYSTEM_CENTOS_STREAM}" | "${SYSTEM_ROCKY}" | "${SYSTEM_ALMALINUX}" | "${SYSTEM_ORACLE}")
         case "${SYSTEM_VERSION_ID_MAJOR}" in
-        9 | 10)
-            command="dnf"
+        7 | 8)
+            command="yum"
             ;;
         esac
-        ;;
-    "${SYSTEM_FEDORA}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}")
-        command="dnf"
         ;;
     esac
     echo "${command}"
@@ -3778,7 +3798,7 @@ function animate_exec() {
 ##############################################################################
 
 function gen_repo_files() {
-    _w() { cat >"$Dir_YumRepos/$1"; }
+    _w() { cat >"$Dir_CurrentRepos/$1"; }
     _wz() { cat >"$Dir_ZYppRepos/$1"; }
     local _rv='$releasever'
     local _rvb='${releasever}'
@@ -6545,7 +6565,12 @@ function gen_repo_files_Fedora() {
     local __u2="${_mt}https://mirrors.fedoraproject.org/metalink?"
     local __n1="${_n}Fedora $_rv - "
     local __n2="${_n}Fedora Modular $_rv - "
-    local __k="${_gk}${_pki}fedora-$_rv-$_ba"
+    local __pki="${_pki}"
+    ## 自 Fedora 45 起 gpgkey 路径变更为 /usr/share/pki/rpm-gpg，原 /etc/pki/rpm-gpg/RPM-GPG-KEY-
+    if [[ $1 -ge 45 ]]; then
+        __pki='file:///usr/share/pki/rpm-gpg/RPM-GPG-KEY-'
+    fi
+    local __k="${_gk}${__pki}fedora-$_rv-$_ba"
     local __f="&arch=$_ba"
     _w fedora.repo <<EOF
 [fedora]
@@ -6840,7 +6865,7 @@ EOF
     local version_name="$(get_os_release_value VERSION | sed 's/["()]//g; s/[_ ]\+/-/g; s/^-\+\|-\+$//g')"
     sed -e "s|openEuler-version|openEuler-${version_name}|g" \
         -i \
-        $Dir_YumRepos/openEuler.repo
+        $Dir_CurrentRepos/openEuler.repo
 }
 
 ## 生成 OpenCloudOS repo 源文件
