@@ -799,6 +799,7 @@ function collect_system_info() {
     SYSTEM_VERSION_ID_MINOR="${SYSTEM_VERSION_ID#*.}"
     ## 定义系统ID
     SYSTEM_ID="$(get_os_release_value ID)"
+    SYSTEM_ID_LIKE="$(get_os_release_value ID_LIKE)"
     ## 判定当前系统派系
     if [ -s "${File_DebianVersion}" ]; then
         SYSTEM_FACTIONS="${SYSTEM_DEBIAN}"
@@ -842,6 +843,15 @@ function collect_system_info() {
                 fi
             fi
             SYSTEM_VERSION_CODENAME="${DEBIAN_CODENAME:-"$(get_os_release_value VERSION_CODENAME)"}"
+        fi
+         ## Cutefish OS based on Debian compatibility
+        if [[ "${SYSTEM_ID,,}" == "cutefish" ]] &&
+           [[ " ${SYSTEM_ID_LIKE,,} " == *" debian "* ]] &&
+           [[ "${SYSTEM_VERSION_CODENAME}" == "trixie" ]]; then
+            SYSTEM_JUDGMENT="${SYSTEM_DEBIAN}"
+            SYSTEM_VERSION_ID="13"
+            SYSTEM_VERSION_ID_MAJOR="13"
+            SYSTEM_VERSION_ID_MINOR="0"
         fi
         ## Raspberry Pi OS 判定
         if [[ "${SYSTEM_FACTIONS}" == "${SYSTEM_DEBIAN}" ]] && [ -s "${File_RaspberryPiOSRelease}" ]; then
