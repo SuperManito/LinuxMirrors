@@ -1,6 +1,6 @@
 #!/bin/bash
 ## Author: SuperManito
-## Modified: 2026-12-07
+## Modified: 2026-12-15
 ## License: MIT
 ## GitHub: https://github.com/SuperManito/LinuxMirrors
 ## Website: https://linuxmirrors.cn
@@ -6516,13 +6516,6 @@ ${__u1}$_rv/updates/$_ba/os
 $_e1
 $__k1
 $_gc1
-
-[kernel-6]
-${__n}kernel-6
-${__u1}$_rv/kernel-6/$_ba/os
-$_e1
-$__k1
-$_gc1
 EOF
         _w AnolisOS-Source.repo <<EOF
 [os-source]
@@ -6538,13 +6531,6 @@ ${_bu}${__u2}$_rv/updates/source/
 $_e0
 $__k2
 $_gc1
-
-[kernel-source]
-${__n}kernel-6 Source
-${_bu}${__u2}$_rv/kernel-6/source/
-$_e0
-$__k2
-$_gc1
 EOF
         _w AnolisOS-Debuginfo.repo <<EOF
 [os-debuginfo]
@@ -6557,13 +6543,6 @@ $_gc1
 [updates-debuginfo]
 ${__n}updates Debuginfo
 ${_bu}${__u2}$_rv/updates/$_ba/debug
-$_e0
-$__k2
-$_gc1
-
-[kernel-6-debuginfo]
-${__n}kernel-6 Debuginfo
-${_bu}${__u2}$_rv/kernel-6/$_ba/debug
 $_e0
 $__k2
 $_gc1
