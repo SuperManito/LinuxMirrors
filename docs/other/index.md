@@ -301,7 +301,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --help
 
         - 指定镜像仓库地址
 
-            > 请手动替换 `<example.registry.com>` 为镜像仓库地址后在执行，详见上方 “项目内置的镜像仓库源” 表格中的地址列
+            > 请手动替换 `<example.registry.com>` 为镜像仓库地址后再执行，详见上方 “项目内置的镜像仓库源” 表格中的地址列
 
             ``` bash
             SOURCE_REGISTRY='"https://<example.registry.com>"'
@@ -473,7 +473,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --help
         === "RedHat 系 / openEuler / OpenCloudOS / Anolis OS"
 
             ``` bash
-            yum remove -y docker* containerd.io podman* runc
+            dnf remove -y docker* containerd.io podman* runc || yum remove -y docker* containerd.io podman* runc
             ```
 
             > `Red Hat Enterprise Linux` &nbsp; `CentOS` &nbsp; `Rocky Linux` &nbsp; `AlmaLinux` &nbsp; `Fedora` &nbsp; `openEuler` &nbsp; `OpenCloudOS` &nbsp; `Anolis OS`

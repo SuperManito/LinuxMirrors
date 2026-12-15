@@ -492,216 +492,6 @@ function collect_system_info() {
         output_error "$(msg "error.unknownArch" "${DEVICE_ARCH_RAW}")"
         ;;
     esac
-    ## 定义软件源仓库名称和版本
-    case "${SYSTEM_FACTIONS}" in
-    "${SYSTEM_DEBIAN}" | "${SYSTEM_OPENKYLIN}")
-        local latest_debian_codename="trixie"
-        local detected_branch=""
-        local detected_codename=""
-
-        case "${SYSTEM_JUDGMENT}" in
-        "${SYSTEM_DEBIAN}")
-            detected_branch="debian"
-            ;;
-        "${SYSTEM_UBUNTU}" | "${SYSTEM_ZORIN}")
-            detected_branch="ubuntu"
-            ;;
-        "${SYSTEM_KALI}")
-            detected_branch="debian"
-            detected_codename="${latest_debian_codename}"
-            ;;
-        "${SYSTEM_LINUX_MINT}")
-            if [[ "${SYSTEM_NAME}" == *"LMDE"* ]]; then
-                detected_branch="debian"
-                detected_codename="$(get_os_release_value DEBIAN_CODENAME)"
-            else
-                detected_branch="ubuntu"
-                detected_codename="$(get_os_release_value UBUNTU_CODENAME)"
-            fi
-            ;;
-        "${SYSTEM_RASPBERRY_PI_OS}")
-            case "${DEVICE_ARCH_RAW}" in
-            x86_64 | aarch64)
-                detected_branch="debian"
-                ;;
-            *)
-                # 注：自 Docker 29 版本起将不再提供此分支仓库
-                detected_branch="raspbian"
-                ;;
-            esac
-            ;;
-        # "${SYSTEM_KYLIN_DESKTOP}")
-        #     SOURCE_BRANCH="ubuntu"
-        #     case "${SYSTEM_VERSION_ID_MAJOR}" in
-        #     "v10")
-        #         detected_codename="focal"
-        #         ;;
-        #     "v11")
-        #         detected_codename="noble"
-        #         ;;
-        #     *)
-        #         detected_codename="noble"
-        #         ;;
-        #     esac
-        #     ;;
-        "${SYSTEM_OPENKYLIN}")
-            detected_branch="debian"
-            detected_codename="${latest_debian_codename}"
-            ;;
-        *)
-            # 其余 Debian 系衍生操作系统
-            function lookup_docker_branch_by_codename() {
-                # 注：需要定期维护
-                case "$1" in
-                "trixie" | "bookworm" | "bullseye" | "buster" | "stretch" | "jessie" | "wheezy")
-                    # https://download.docker.com/linux/debian/dists
-                    echo 'debian'
-                    ;;
-                "stonking" | "resolute" | "questing" | "plucky" | "oracular" | "noble" | "mantic" | "lunar" | "kinetic" | "jammy" | "impish" | "hirsute" | "groovy" | "focal" | "eoan" | "disco" | "cosmic" | "bionic" | "artful" | "zesty" | "yakkety" | "xenial" | "trusty")
-                    # https://download.docker.com/linux/ubuntu/dists
-                    echo 'ubuntu'
-                    ;;
-                *)
-                    echo ''
-                    ;;
-                esac
-            }
-
-            local system_codename="${SYSTEM_VERSION_CODENAME}"
-            local ubuntu_codename="$(get_os_release_value UBUNTU_CODENAME)"
-            [[ -z "${DEBIAN_CODENAME}" && "${ubuntu_codename}" ]] && system_codename="${ubuntu_codename}"
-            local system_branch="$(lookup_docker_branch_by_codename "${system_codename}")"
-            if [[ "${system_branch}" ]]; then
-                detected_branch="${system_branch}"
-                detected_codename="${system_codename}"
-            else
-                detected_branch="debian"
-                detected_codename="bookworm"
-            fi
-            ;;
-        esac
-
-        if [[ -z "${SOURCE_BRANCH}" ]]; then
-            SOURCE_BRANCH="${detected_branch}"
-        fi
-
-        ## 处理版本代号
-        if [[ -z "${SOURCE_BRANCH_CODENAME}" ]]; then
-            SOURCE_BRANCH_CODENAME="${detected_codename}"
-        fi
-        ;;
-
-    "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}" | "${SYSTEM_TENCENTOS}" | "${SYSTEM_KYLIN_SERVER}")
-        if [[ -z "${SOURCE_BRANCH}" ]]; then
-            case "${SYSTEM_JUDGMENT}" in
-            "${SYSTEM_ALMALINUX}")
-                SOURCE_BRANCH="alma"
-                ;;
-            "${SYSTEM_FEDORA}")
-                SOURCE_BRANCH="fedora"
-                ;;
-            "${SYSTEM_ORACLE}")
-                SOURCE_BRANCH="oracle"
-                ;;
-            "${SYSTEM_RHEL}")
-                SOURCE_BRANCH="rhel"
-                ;;
-            "${SYSTEM_ROCKY}")
-                SOURCE_BRANCH="rocky"
-                ;;
-            *)
-                SOURCE_BRANCH="centos"
-                ;;
-            esac
-        fi
-
-        ## 处理版本号
-        if [[ -z "${SOURCE_BRANCH_VERSION}" ]]; then
-            local detected_version
-            if [[ "${SYSTEM_JUDGMENT}" != "${SYSTEM_FEDORA}" ]]; then
-                # 兼容处理
-                case "${SYSTEM_VERSION_ID_MAJOR}" in
-                7 | 8 | 9 | 10 | 11)
-                    detected_version="${SYSTEM_VERSION_ID_MAJOR}"
-                    ;;
-                *)
-                    ## 默认版本号
-                    detected_version="8" # 注：部分系统使用9版本分支会有兼容性问题
-
-                    ## 适配国产操作系统
-                    # OpenCloudOS、Anolis OS 的 23 版本
-                    if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_OPENCLOUDOS}" || "${SYSTEM_JUDGMENT}" == "${SYSTEM_ANOLISOS}" ]]; then
-                        if [[ "${SYSTEM_VERSION_ID_MAJOR}" == 23 ]]; then
-                            detected_version="9"
-                        fi
-                    fi
-                    if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_OPENEULER}" ]]; then
-                        if [ -s "${File_HuaweiCloudEulerOSRelease}" ]; then
-                            # Huawei Cloud EulerOS
-                            case "${SYSTEM_VERSION_ID_MAJOR}" in
-                            1)
-                                detected_version="8" # openEuler 20
-                                ;;
-                            2)
-                                detected_version="9" # openEuler 22
-                                ;;
-                            esac
-                        else
-                            # openEuler
-                            if [[ "${SYSTEM_VERSION_ID_MAJOR}" -ge 24 ]]; then
-                                detected_version="10"
-                            elif [[ "${SYSTEM_VERSION_ID_MAJOR}" -gt 22 ]]; then
-                                detected_version="9"
-                            else
-                                detected_version="8"
-                            fi
-                        fi
-                    fi
-                    # TencentOS Server
-                    if [ -s "${File_TencentOSServerRelease}" ]; then
-                        case "${SYSTEM_VERSION_ID_MAJOR}" in
-                        4)
-                            detected_version="9"
-                            ;;
-                        3)
-                            detected_version="8"
-                            ;;
-                        2)
-                            detected_version="7"
-                            ;;
-                        esac
-                    fi
-                    # Alibaba Cloud Linux
-                    if [ -s "${File_AnolisOSRelease}" ] && [ -s "${File_AlibabaCloudLinuxRelease}" ]; then
-                        case "${SYSTEM_VERSION_ID_MAJOR}" in
-                        3)
-                            detected_version="8"
-                            ;;
-                        2)
-                            detected_version="7"
-                            ;;
-                        esac
-                    fi
-                    if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_KYLIN_SERVER}" ]]; then
-                        case "${SYSTEM_VERSION_ID_MAJOR}" in
-                        "V10")
-                            detected_version="8"
-                            ;;
-                        "V11")
-                            detected_version="10"
-                            ;;
-                        *)
-                            detected_version="10"
-                            ;;
-                        esac
-                    fi
-                    ;;
-                esac
-            fi
-            SOURCE_BRANCH_VERSION="${detected_version}"
-        fi
-        ;;
-    esac
     ## 定义软件源更新文字
     case "${SYSTEM_FACTIONS}" in
     "${SYSTEM_DEBIAN}" | "${SYSTEM_OPENKYLIN}")
@@ -840,15 +630,109 @@ function install_dependency_packages() {
 
 ## 配置 Docker CE 源
 function configure_docker_ce_mirror() {
+    local -a commands=()
+
     if [[ -z "${SOURCE}" ]]; then
         SOURCE="download.docker.com"
     fi
-    local -a commands=()
 
     case "${SYSTEM_FACTIONS}" in
     ## Debian 系
     "${SYSTEM_DEBIAN}" | "${SYSTEM_OPENKYLIN}")
-        ## 处理 GPG 密钥
+        # 定义软件源配置
+        local latest_debian_codename="trixie"
+        local detected_branch=""
+        local detected_codename=""
+        case "${SYSTEM_JUDGMENT}" in
+        "${SYSTEM_DEBIAN}")
+            detected_branch="debian"
+            ;;
+        "${SYSTEM_UBUNTU}" | "${SYSTEM_ZORIN}")
+            detected_branch="ubuntu"
+            ;;
+        "${SYSTEM_KALI}")
+            detected_branch="debian"
+            detected_codename="${latest_debian_codename}"
+            ;;
+        "${SYSTEM_LINUX_MINT}")
+            if [[ "${SYSTEM_NAME}" == *"LMDE"* ]]; then
+                detected_branch="debian"
+                detected_codename="$(get_os_release_value DEBIAN_CODENAME)"
+            else
+                detected_branch="ubuntu"
+                detected_codename="$(get_os_release_value UBUNTU_CODENAME)"
+            fi
+            ;;
+        "${SYSTEM_RASPBERRY_PI_OS}")
+            case "${DEVICE_ARCH_RAW}" in
+            x86_64 | aarch64)
+                detected_branch="debian"
+                ;;
+            *)
+                # 注：自 Docker 29 版本起将不再提供此分支仓库
+                detected_branch="raspbian"
+                ;;
+            esac
+            ;;
+        # "${SYSTEM_KYLIN_DESKTOP}")
+        #     SOURCE_BRANCH="ubuntu"
+        #     case "${SYSTEM_VERSION_ID_MAJOR}" in
+        #     "v10")
+        #         detected_codename="focal"
+        #         ;;
+        #     "v11")
+        #         detected_codename="noble"
+        #         ;;
+        #     *)
+        #         detected_codename="noble"
+        #         ;;
+        #     esac
+        #     ;;
+        "${SYSTEM_OPENKYLIN}")
+            detected_branch="debian"
+            detected_codename="${latest_debian_codename}"
+            ;;
+        *)
+            # 其余 Debian 系衍生操作系统
+            function lookup_docker_branch_by_codename() {
+                # 注：需要定期维护
+                case "$1" in
+                "trixie" | "bookworm" | "bullseye" | "buster" | "stretch" | "jessie" | "wheezy")
+                    # https://download.docker.com/linux/debian/dists
+                    echo 'debian'
+                    ;;
+                "stonking" | "resolute" | "questing" | "plucky" | "oracular" | "noble" | "mantic" | "lunar" | "kinetic" | "jammy" | "impish" | "hirsute" | "groovy" | "focal" | "eoan" | "disco" | "cosmic" | "bionic" | "artful" | "zesty" | "yakkety" | "xenial" | "trusty")
+                    # https://download.docker.com/linux/ubuntu/dists
+                    echo 'ubuntu'
+                    ;;
+                *)
+                    echo ''
+                    ;;
+                esac
+            }
+            local system_codename="${SYSTEM_VERSION_CODENAME}"
+            local ubuntu_codename="$(get_os_release_value UBUNTU_CODENAME)"
+            [[ -z "${DEBIAN_CODENAME}" && "${ubuntu_codename}" ]] && system_codename="${ubuntu_codename}"
+            local system_branch="$(lookup_docker_branch_by_codename "${system_codename}")"
+            if [[ "${system_branch}" ]]; then
+                detected_branch="${system_branch}"
+                detected_codename="${system_codename}"
+            else
+                detected_branch="debian"
+                detected_codename="bookworm"
+            fi
+            ;;
+        esac
+        if [[ -z "${SOURCE_BRANCH}" ]]; then
+            SOURCE_BRANCH="${detected_branch}"
+        fi
+        ## 处理版本代号
+        if [[ -z "${SOURCE_BRANCH_CODENAME}" ]]; then
+            SOURCE_BRANCH_CODENAME="${detected_codename}"
+        fi
+
+        ## ----- 配置软件源 -----
+        # 处理 GPG 密钥
         local file_keyring="/etc/apt/keyrings/docker.asc"
         apt-key del 9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88 >/dev/null 2>&1 # 删除旧的密钥
         [ -f "${file_keyring}" ] && rm -rf $file_keyring
@@ -858,7 +742,7 @@ function configure_docker_ce_mirror() {
             output_error "$(msg "error.downloadGPG")"
         fi
         chmod a+r $file_keyring
-        ## 添加源
+        # 添加源
         [ -d "${Dir_AptAdditionalSources}" ] || mkdir -p $Dir_AptAdditionalSources
         if [[ "${USE_DEB822_FORMAT}" == "true" ]]; then
             echo "Types: deb
@@ -876,6 +760,148 @@ Signed-By: ${file_keyring}" >$File_DockerSources
 
     ## RedHat 系
     "${SYSTEM_REDHAT}" | "${SYSTEM_OPENEULER}" | "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}" | "${SYSTEM_TENCENTOS}" | "${SYSTEM_KYLIN_SERVER}")
+        # 处理版本号
+        if [[ -z "${SOURCE_BRANCH_VERSION}" ]]; then
+            local detected_version
+            case "${SYSTEM_JUDGMENT}" in
+            "${SYSTEM_RHEL}" | "${SYSTEM_CENTOS}" | "${SYSTEM_CENTOS_STREAM}" | "${SYSTEM_ALMALINUX}" | "${SYSTEM_ROCKY}" | "${SYSTEM_ORACLE}")
+                detected_version="${SYSTEM_VERSION_ID_MAJOR}"
+                ;;
+            "${SYSTEM_FEDORA}")
+                detected_version="" # 为空时不替换，使用默认 $releasever
+                ;;
+            "${SYSTEM_OPENCLOUDOS}" | "${SYSTEM_ANOLISOS}")
+                case "${SYSTEM_VERSION_ID_MAJOR}" in
+                7 | 8)
+                    detected_version="${SYSTEM_VERSION_ID_MAJOR}"
+                    ;;
+                9 | 23)
+                    detected_version="10"
+                    ;;
+                *)
+                    detected_version="10"
+                    ;;
+                esac
+                ;;
+            "${SYSTEM_OPENEULER}")
+                if [ -s "${File_HuaweiCloudEulerOSRelease}" ]; then
+                    # Huawei Cloud EulerOS
+                    case "${SYSTEM_VERSION_ID_MAJOR}" in
+                    1)
+                        detected_version="8" # openEuler 20
+                        ;;
+                    2)
+                        detected_version="9" # openEuler 22
+                        ;;
+                    3)
+                        detected_version="10"
+                        ;;
+                    *)
+                        detected_version="10"
+                        ;;
+                    esac
+                else
+                    # openEuler
+                    if [[ "${SYSTEM_VERSION_ID_MAJOR}" -ge 22 ]]; then
+                        detected_version="10"
+                    else
+                        detected_version="8"
+                    fi
+                fi
+                ;;
+            "${SYSTEM_KYLIN_SERVER}")
+                case "${SYSTEM_VERSION_ID_MAJOR}" in
+                "V10")
+                    detected_version="8"
+                    ;;
+                "V11")
+                    detected_version="10"
+                    ;;
+                *)
+                    detected_version="10"
+                    ;;
+                esac
+                ;;
+            *)
+                ## 兼容处理版本号
+                case "${SYSTEM_VERSION_ID_MAJOR}" in
+                7 | 8 | 9 | 10 | 11)
+                    detected_version="${SYSTEM_VERSION_ID_MAJOR}"
+                    ;;
+                *)
+                    ## 默认版本号
+                    local kernel="$(uname -r)"
+                    if [[ "${kernel%%.*}" -ge 6 ]]; then
+                        detected_version="10"
+                    else
+                        detected_version="8"
+                    fi
+                    ;;
+                esac
+                ;;
+            esac
+            ## TencentOS Server
+            if [ -s "${File_TencentOSServerRelease}" ]; then
+                case "${SYSTEM_VERSION_ID_MAJOR}" in
+                4)
+                    detected_version="9"
+                    ;;
+                3)
+                    detected_version="8"
+                    ;;
+                2)
+                    detected_version="7"
+                    ;;
+                esac
+            fi
+            ## Alibaba Cloud Linux
+            if [ -s "${File_AnolisOSRelease}" ] && [ -s "${File_AlibabaCloudLinuxRelease}" ]; then
+                case "${SYSTEM_VERSION_ID_MAJOR}" in
+                3)
+                    detected_version="8"
+                    ;;
+                2)
+                    detected_version="7"
+                    ;;
+                esac
+            fi
+
+            SOURCE_BRANCH_VERSION="${detected_version}"
+        fi
+        ## 定义软件源仓库
+        if [[ -z "${SOURCE_BRANCH}" ]]; then
+            case "${SYSTEM_JUDGMENT}" in
+            "${SYSTEM_CENTOS}" | "${SYSTEM_CENTOS_STREAM}")
+                SOURCE_BRANCH="centos"
+                ;;
+            "${SYSTEM_ALMALINUX}")
+                SOURCE_BRANCH="alma"
+                ;;
+            "${SYSTEM_ROCKY}")
+                SOURCE_BRANCH="rocky"
+                ;;
+            "${SYSTEM_ORACLE}")
+                SOURCE_BRANCH="oracle"
+                ;;
+            "${SYSTEM_FEDORA}")
+                SOURCE_BRANCH="fedora"
+                ;;
+            *)
+                SOURCE_BRANCH="rhel"
+                ;;
+            esac
+            case "${SOURCE_BRANCH_VERSION}" in
+            7)
+                SOURCE_BRANCH="centos"
+                ;;
+            8)
+                [[ "${SOURCE_BRANCH}" == "centos" ]] && SOURCE_BRANCH="rhel"
+                ;;
+            esac
+        fi
+
+        ## ----- 配置软件源 -----
+        # 添加源
         local repo_file_url="${WEB_PROTOCOL}://${SOURCE}/linux/${SOURCE_BRANCH}/docker-ce.repo"
         local package_manager="$(get_package_manager)"
         if [[ "${package_manager}" == "dnf" ]]; then
@@ -887,18 +913,16 @@ Signed-By: ${file_keyring}" >$File_DockerSources
         else
             yum-config-manager -y --add-repo "${repo_file_url}"
         fi
-
+        # 修改源
         sed -e "s|https://download.docker.com|${WEB_PROTOCOL}://${SOURCE}|g" \
             -e "s|http[s]\?://.*/linux/${SOURCE_BRANCH}/|${WEB_PROTOCOL}://${SOURCE}/linux/${SOURCE_BRANCH}/|g" \
             -i \
             $File_DockerRepo
-
         if [[ "${SOURCE_BRANCH_VERSION}" ]]; then
             sed -e "s|\$releasever|${SOURCE_BRANCH_VERSION}|g" \
                 -i \
                 $File_DockerRepo
         fi
-
         commands+=("${package_manager} makecache")
         ;;
     esac

@@ -301,7 +301,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
 
         - 指定映像倉庫位址
 
-            > 請手動替換 `<example.registry.com>` 為映像倉庫位址後在執行，詳見上方 “專案內置的映像倉庫源” 表格中的位址列
+            > 請手動替換 `<example.registry.com>` 為映像倉庫位址後再執行，詳見上方 “專案內置的映像倉庫源” 表格中的位址列
 
             ``` bash
             SOURCE_REGISTRY='"https://<example.registry.com>"'
@@ -473,7 +473,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
         === "RedHat 系 / openEuler / OpenCloudOS / Anolis OS"
 
             ``` bash
-            yum remove -y docker* containerd.io podman* runc
+            dnf remove -y docker* containerd.io podman* runc || yum remove -y docker* containerd.io podman* runc
             ```
 
             > `Red Hat Enterprise Linux` &nbsp; `CentOS` &nbsp; `Rocky Linux` &nbsp; `AlmaLinux` &nbsp; `Fedora` &nbsp; `openEuler` &nbsp; `OpenCloudOS` &nbsp; `Anolis OS`

@@ -473,7 +473,7 @@ Command options(name/meaning/value):
         === "RedHat-based / openEuler / OpenCloudOS / Anolis OS"
 
             ``` bash
-            yum remove -y docker* containerd.io podman* runc
+            dnf remove -y docker* containerd.io podman* runc || yum remove -y docker* containerd.io podman* runc
             ```
 
             > `Red Hat Enterprise Linux` &nbsp; `CentOS` &nbsp; `Rocky Linux` &nbsp; `AlmaLinux` &nbsp; `Fedora` &nbsp; `openEuler` &nbsp; `OpenCloudOS` &nbsp; `Anolis OS`
