@@ -15,6 +15,7 @@ MESSAGE_CONTENTS=(
     ['error.cmd.options.ceRepositoryVersion']='Docker CE 软件源仓库的版本号'
     ['error.cmd.options.version']='版本号'
     ['error.cmd.options.codename']='版本代号'
+    ['error.cmd.options.branchCodename']='仓库版本代号'
     ['error.cmd.options.boolean']=' true 或 false '
     ['error.cmd.options.protocol']=' http 或 https '
     ['error.cmd.options.needProtocol']=' Web 协议(http/https)'
@@ -25,7 +26,6 @@ MESSAGE_CONTENTS=(
     ['error.unknownSystem']='未知系统'
     ['error.unsupportX86_32']='Docker Engine 不支持安装在 x86_32 架构的环境上！'
     ['error.unknownArch']='未知的系统架构：{}'
-    ['error.unsupportS390x']='请查阅 RHEL 发行版声明以了解 s390x 支持'
     ['error.input']='输入错误，{}！'
     ['error.needRoot']='权限不足，请切换至 root 账户后运行本脚本，切换命令 {}'
     ['error.sync']='{}出错，请先解决系统原有软件源错误以确保 {} 软件包管理工具可用！'
@@ -87,6 +87,7 @@ MESSAGE_CONTENTS=(
   --source                  指定 Docker CE 软件源地址(域名或IP)         地址
   --source-registry         指定 Docker 镜像仓库地址(域名或IP)          地址
   --branch                  指定 Docker CE 软件源仓库(路径)             仓库名
+  --branch-codename         指定 Docker CE 软件源仓库版本代号           代号名称
   --branch-version          指定 Docker CE 软件源仓库版本               版本号
   --designated-version      指定 Docker Engine 安装版本                 版本号
   --codename                指定 Debian 系操作系统的版本代号            代号名称

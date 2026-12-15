@@ -136,13 +136,13 @@ hide:
 
     該腳本相容性較高，不強制檢測和判定系統類型，僅支援 `Debian` 系和 `RedHat` 系的 Linux 發行版以及衍生版。由於支援列表難以統計和維護，因此可能會使部分獨立發行版操作系統的使用者感到困惑，請您查看系統官方提供的軟體包倉庫或參考 [從二進制文件安裝 Docker Engine](https://docs.docker.com/engine/install/binaries/) 與 [Docker Desktop](https://www.docker.com/products/docker-desktop)。
 
-    對於 NAS 用戶（截止至 2026 年 5 月 16 日之前），由於原先更換鏡像倉庫（鏡像加速器）源的邏輯較為簡單、直接覆蓋配置，從而導致產生了數據丟失的 “假象”，原因包括上面所說的兼容性較高問題，並且（在此之前）沒有預料到會有 NAS 設備使用本項目，因此使用本項目-巧傷了。腳本原先只有安裝模式作為預設使用場景，「僅更換鏡像加速器」模式是近期推出的功能。目前已改為透過 jq 修改配置，不會再覆蓋配置文件，為此深感抱歉！
+    對於 NAS 用戶（截止至 2026 年 5 月 16 日之前），由於原先更換鏡像倉庫（鏡像加速器）源的邏輯較為簡單、直接覆蓋配置，從而導致產生了數據丟失的 “假象”，原因包括上面所說的兼容性較高問題，並且（在此之前）沒有預料到會有 NAS 設備使用本項目，因此恰巧誤傷了 NAS 系統場景。腳本原先只有安裝模式作為預設使用場景，「僅更換鏡像加速器」模式是近期推出的功能。目前已改為透過 jq 修改設定，不會再覆蓋設定檔，為此深感抱歉！
 
 !!! node "軟體源說明"
 
     <div class="grid cards" markdown>
 
-    -   __Docker CE 軟體倉庫
+    -   __Docker CE 軟體倉庫__
 
         ---
 
@@ -152,7 +152,7 @@ hide:
 
         ---
 
-        用於控制拉取鏡像的預設軟體源儲存倉庫，又稱為鏡像加速器，預設為官方容器映像倉庫 [Docker Hub](https://hub.docker.com) 
+        用於控制拉取鏡像的預設來源儲存倉庫，又稱為鏡像加速器，預設為官方容器映像倉庫 [Docker Hub](https://hub.docker.com) 
 
     </div>
 
@@ -160,38 +160,37 @@ hide:
 
     註：腳本內的指定 Web 協定互動僅用於控制 `Docker CE` 軟體源，`Docker Registry` 強制使用 `HTTPS` 協定
 
-
-!!! quote "預設的映像倉庫源"
+!!! quote "內建的映像倉庫源"
 
     <div style="text-align: center" markdown>
     <div style="font-size: 0.8rem"><strong>中國大陸可用</strong></div>
 
-    | 名稱 | 位址 | 說明 |
+    | 站點名稱 | 位址 | 說明 |
     | :--: | :--: | :-- |
-    | 毫秒鏡像 | [docker.1ms.run](https://1ms.run "docker.1ms.run") | 企業鏡像站，CDN智慧分送速度極快，支援付費定制，推薦使用 |
+    | 毫秒鏡像 | [docker.1ms.run](https://1ms.run "docker.1ms.run") | 企業鏡像站，CDN 智慧分發速度極快，支援付費客製化，推薦使用 |
     | Docker Proxy | [dockerproxy.net](https://dockerproxy.net "dockerproxy.net") | 由 ghproxy 創建，可用性高但速度很慢，支援企業鏡像付費加速 |
-    | DaoCloud | [docker.m.daocloud.io](https://docker.m.daocloud.io "docker.m.daocloud.io") | 老牌企業鏡像站，可用性高且速度快，現為白名單模式 |
+    | DaoCloud 道客 | [docker.m.daocloud.io](https://docker.m.daocloud.io "docker.m.daocloud.io") | 老牌企業鏡像站，可用性高且速度快，現為白名單模式 |
     | 1Panel 鏡像 | [docker.1panel.live](https://1panel.cn "docker.1panel.live") | 企業產品自用鏡像 |
 
     <blockquote style="border-left: none !important">本開源專案不適合採集個人自建的鏡像加速器，如有需要可搭配命令選項自行使用</blockquote>
 
     <div style="font-size: 0.8rem; margin-top: 1rem"><strong>其它</strong></div>
 
-    | 名稱 | 位址 | 名稱 | 位址 |
+    | 站點名稱 | 位址 | 站點名稱 | 位址 |
     | :- | :-: | :- | :-: |
-    | Alibaba Cloud (Hangzhou) | [registry.cn-hangzhou.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-hangzhou.aliyuncs.com") | Alibaba Cloud (Japan - Tokyo) | [registry.ap-northeast-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-northeast-1.aliyuncs.com") |
-    | Alibaba Cloud (Shanghai) | [registry.cn-shanghai.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-shanghai.aliyuncs.com") | Alibaba Cloud (Singapore) | [registry.ap-southeast-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-southeast-1.aliyuncs.com") |
-    | Alibaba Cloud (Qingdao) | [registry.cn-qingdao.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-qingdao.aliyuncs.com") | Alibaba Cloud (Malaysia - Kuala Lumpur) | [registry.ap-southeast-3.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-southeast-3.aliyuncs.com") |
-    | Alibaba Cloud (Beijing) | [registry.cn-beijing.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-beijing.aliyuncs.com") | Alibaba Cloud (Indonesia - Jakarta) | [registry.ap-southeast-5.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-southeast-5.aliyuncs.com") |
-    | Alibaba Cloud (Zhangjiakou) | [registry.cn-zhangjiakou.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-zhangjiakou.aliyuncs.com") | Alibaba Cloud (Germany - Frankfurt) | [registry.eu-central-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.eu-central-1.aliyuncs.com") |
-    | Alibaba Cloud (Hohhot) | [registry.cn-huhehaote.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-huhehaote.aliyuncs.com") | Alibaba Cloud (UK - London) | [registry.eu-west-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.eu-west-1.aliyuncs.com") |
-    | Alibaba Cloud (Ulanqab) | [registry.cn-wulanchabu.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-wulanchabu.aliyuncs.com") | Alibaba Cloud (US Western - Silicon Valley) | [registry.us-west-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.us-west-1.aliyuncs.com") |
-    | Alibaba Cloud (Shenzhen) | [registry.cn-shenzhen.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-shenzhen.aliyuncs.com") | Alibaba Cloud (US Eastern - Virginia) | [registry.us-east-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.us-east-1.aliyuncs.com") |
-    | Alibaba Cloud (Heyuan) | [registry.cn-heyuan.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-heyuan.aliyuncs.com") | Alibaba Cloud (United Arab Emirates - Dubai) | [registry.me-east-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.me-east-1.aliyuncs.com") |
-    | Alibaba Cloud (Guangzhou) | [registry.cn-guangzhou.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-guangzhou.aliyuncs.com") | Google Cloud（North America) | [gcr.io](https://cloud.google.com/artifact-registry/docs/transition/gcr-repositories?hl=zh-cn "https://gcr.io") |
-    | Alibaba Cloud (Chengdu) | [registry.cn-chengdu.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-chengdu.aliyuncs.com") | Google Cloud（Asia) | [asia.gcr.io](https://cloud.google.com/artifact-registry/docs/transition/gcr-repositories?hl=zh-cn "https://asia.gcr.io") |
-    | Alibaba Cloud (Hong Kong) | [registry.cn-hongkong.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-hongkong.aliyuncs.com") | Google Cloud（Europe) | [eu.gcr.io](https://cloud.google.com/artifact-registry/docs/transition/gcr-repositories?hl=zh-cn "https://eu.gcr.io") |
-    | Tencent Cloud | [mirror.ccs.tencentyun.com](https://cloud.tencent.com/document/product/1207/45596 "https://mirror.ccs.tencentyun.com") | Docker Hub | [registry.hub.docker.com](https://hub.docker.com/ "registry.hub.docker.com") |
+    | 阿里雲（杭州） | [registry.cn-hangzhou.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-hangzhou.aliyuncs.com") | 阿里雲（日本-東京） | [registry.ap-northeast-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-northeast-1.aliyuncs.com") |
+    | 阿里雲（上海） | [registry.cn-shanghai.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-shanghai.aliyuncs.com") | 阿里雲（新加坡） | [registry.ap-southeast-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-southeast-1.aliyuncs.com") |
+    | 阿里雲（青島） | [registry.cn-qingdao.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-qingdao.aliyuncs.com") | 阿里雲（馬來西亞-吉隆坡） | [registry.ap-southeast-3.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-southeast-3.aliyuncs.com") |
+    | 阿里雲（北京） | [registry.cn-beijing.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-beijing.aliyuncs.com") | 阿里雲（印度尼西亞-雅加達） | [registry.ap-southeast-5.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.ap-southeast-5.aliyuncs.com") |
+    | 阿里雲（張家口） | [registry.cn-zhangjiakou.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-zhangjiakou.aliyuncs.com") | 阿里雲（德國-法蘭克福） | [registry.eu-central-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.eu-central-1.aliyuncs.com") |
+    | 阿里雲（呼和浩特） | [registry.cn-huhehaote.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-huhehaote.aliyuncs.com") | 阿里雲（英國-倫敦） | [registry.eu-west-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.eu-west-1.aliyuncs.com") |
+    | 阿里雲（烏蘭察布） | [registry.cn-wulanchabu.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-wulanchabu.aliyuncs.com") | 阿里雲（美國西部-矽谷） | [registry.us-west-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.us-west-1.aliyuncs.com") |
+    | 阿里雲（深圳） | [registry.cn-shenzhen.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-shenzhen.aliyuncs.com") | 阿里雲（美國東部-弗吉尼亞） | [registry.us-east-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.us-east-1.aliyuncs.com") |
+    | 阿里雲（河源） | [registry.cn-heyuan.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-heyuan.aliyuncs.com") | 阿里雲（阿聯酋-迪拜） | [registry.me-east-1.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.me-east-1.aliyuncs.com") |
+    | 阿里雲（廣州） | [registry.cn-guangzhou.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-guangzhou.aliyuncs.com") | 谷歌雲（北美） | [gcr.io](https://cloud.google.com/artifact-registry/docs/transition/gcr-repositories?hl=zh-cn "https://gcr.io") |
+    | 阿里雲（成都） | [registry.cn-chengdu.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-chengdu.aliyuncs.com") | 谷歌雲（亞洲） | [asia.gcr.io](https://cloud.google.com/artifact-registry/docs/transition/gcr-repositories?hl=zh-cn "https://asia.gcr.io") |
+    | 阿里雲（香港） | [registry.cn-hongkong.aliyuncs.com](https://help.aliyun.com/zh/acr/user-guide/accelerate-the-pulls-of-docker-official-images "https://registry.cn-hongkong.aliyuncs.com") | 谷歌雲（歐洲） | [eu.gcr.io](https://cloud.google.com/artifact-registry/docs/transition/gcr-repositories?hl=zh-cn "https://eu.gcr.io") |
+    | 騰訊雲 | [mirror.ccs.tencentyun.com](https://cloud.tencent.com/document/product/1207/45596 "https://mirror.ccs.tencentyun.com") | Docker Hub | [registry.hub.docker.com](https://hub.docker.com/ "registry.hub.docker.com") |
 
     <blockquote style="border-left: none !important">註：中國大陸雲端運算企業的映像倉庫軟體源僅針對其業務，中國大陸境內實例可能仍無法造訪 Docker Hub</blockquote>
 
@@ -208,6 +207,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
   --source                  指定 Docker CE 軟體源位址(網域名稱或IP)      位址
   --source-registry         指定 Docker 映像倉庫位址 (網域名稱或IP)      位址
   --branch                  指定 Docker CE 軟體源倉庫 (路徑)             倉庫名稱
+  --branch-codename         指定 Docker CE 軟體源倉庫版本代號             代號名稱
   --branch-version          指定 Docker CE 軟體源倉庫版本                版本號
   --designated-version      指定 Docker Engine 安裝版本                  版本號
   --codename                指定 Debian 係作業系統的版本代號              代號名稱
@@ -216,18 +216,19 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
   --install-latest          是否安裝最新版本的 Docker Engine             true 或 false
   --close-firewall          是否關閉防火牆                               true 或 false
   --clean-screen            是否在運行前清除螢幕上的所有內容              true 或 false
-  --lang                    指定腳本輸出的語言                           语言
+  --lang                    指定腳本輸出的語言                           語言
   --only-registry           僅更換映像倉庫模式                           無
   --ignore-backup-tips      忽略覆蓋備份提示                             無
   --pure-mode               純淨模式，精簡列印內容                        無
   --help                    查看幫助選單                                 無
 ```
 
-| 名稱 | 意義 | 選項值 |
+| 名稱 | 含義 | 選項值 |
 | :-: | :-: | :-: |
-| `--source` | 指定 `Docker CE` 軟體源位址(網域名稱或IP) | `位址` |
+| `--source` | 指定 `Docker CE` 源位址(網域名稱或IP) | `位址` |
 | `--source-registry` | 指定 `Docker` 映像倉庫位址(網域名稱或IP) | `位址（多個用英文逗號分割）` |
 | `--branch` | 指定 `Docker CE` 軟體源倉庫(路徑) | `倉庫名稱（詳見下方文件）` |
+| `--branch-codename` | 指定 `Docker CE` 軟體源倉庫版本代號 | `代號名稱` |
 | `--branch-version` | 指定 `Docker CE` 軟體源倉庫版本 | `版本號（詳見下方文件）` |
 | `--designated-version` | 指定 `Docker Engine` 安裝版本 | `版本號（詳見下方文件）` |
 | `--codename` | 指定 `Debian` 係作業系統的版本代號 | `代號名稱` |
@@ -238,7 +239,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
 | `--clean-screen` | 是否在運行前清除螢幕上的所有內容 | `true` 或 `false` |
 | `--lang` | 指定腳本輸出的語言 | `語言ID（詳見下方文件）` |
 | `--only-registry` | 僅更換映像倉庫模式 | 無 |
-| `--ignore-backup-tips` | 忽略覆蓋備份提示（即不覆蓋備份) | 無 |
+| `--ignore-backup-tips` | 忽略覆蓋備份提示（即不覆蓋備份） | 無 |
 | `--pure-mode` | 純淨模式，精簡列印內容 | 無 |
 | `--help` | 查看幫助選單 | 無 |
 
@@ -321,33 +322,55 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
             [[ $(systemctl is-active docker) == "active" ]] && systemctl restart docker || systemctl enable --now docker
             ```
 
-- ### 指定 `Docker CE` 軟體源位址
+- ### 指定 Docker CE 軟體源位址
 
     ``` { .bash .no-copy }
     bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --source mirror.example.com/docker-ce
     ```
     > 注意該位址路徑需要包含映像站的 Docker CE 軟體源倉庫路徑即 `docker-ce`
 
-- ### 指定 Docker CE 軟體源倉庫
+- ### 指定 Docker CE 軟體源倉庫設定
 
-    腳本預設會自動判斷一般無需指定，除非你有特殊需求
+    腳本預設會自動判斷，一般無需指定，除非你有特殊需求。你可以對照軟體源的 URL 結構快速理解各個選項的作用
 
-    ``` { .bash .no-copy }
-    bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --branch centos
-    ```
-    > 倉庫名稱是固定的，目前只有 [`alma`](https://download.docker.com/linux/alma/) [`centos`](https://download.docker.com/linux/centos/) [`debian`](https://download.docker.com/linux/debian/) [`fedora`](https://download.docker.com/linux/fedora/) [`oracle`](https://download.docker.com/linux/oracle/) [`raspbian`](https://download.docker.com/linux/raspbian/) [`rhel`](https://download.docker.com/linux/rhel/) [`rocky`](https://download.docker.com/linux/rocky/) [`sles`](https://download.docker.com/linux/sles/) [`static`](https://download.docker.com/linux/static/) [`ubuntu`](https://download.docker.com/linux/ubuntu/) 這幾個  
-    > 詳情請見 [官方安裝文件](https://docs.docker.com/engine/install) 及 [Docker CE 官方倉庫](https://download.docker.com/linux)
+    - `Debian` 系：`https://download.docker.com/linux/<倉庫名>/dists/<版本代號>/stable/`
+    - `RedHat` 系：`https://download.docker.com/linux/<倉庫名>/<版本號>/<架構>/stable/`
 
-    ``` { .bash .no-copy title="还可以指定倉庫版本號" }
-    bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant \
-      --branch centos \
-      --branch-version 9
-    ```
-    > 可以使用此選項來控制安裝軟體套件的相容性（僅適用於紅帽係作業系統），具體詳見對應倉庫目錄中代表版本號的路徑名稱（正整數）。
+    | URL 中的部分 | 對應命令選項 | 範例值 |
+    | :-: | :-: | :-: |
+    | `<倉庫名>` | `--branch` | `debian` |
+    | `<版本代號>` | `--branch-codename` | `bookworm` |
+    | `<版本號>` | `--branch-version` | `9` |
+
+    > 倉庫名是固定的，目前有 [`alma`](https://download.docker.com/linux/alma/) [`centos`](https://download.docker.com/linux/centos/) [`debian`](https://download.docker.com/linux/debian/) [`fedora`](https://download.docker.com/linux/fedora/) [`oracle`](https://download.docker.com/linux/oracle/) [`raspbian`](https://download.docker.com/linux/raspbian/) [`rhel`](https://download.docker.com/linux/rhel/) [`rocky`](https://download.docker.com/linux/rocky/) [`ubuntu`](https://download.docker.com/linux/ubuntu/)  
+    > 詳情請見 [官方安裝文件](https://docs.docker.com/engine/install) 及 [Docker CE 官方倉庫](https://download.docker.com/linux)，不可用或不適用於本專案腳本的倉庫名未列在此處
+
+    - #### 指定倉庫名和版本
+
+        > 不確定自己的系統屬於哪個系時可以透過套件管理器區分，`apt` 和 `apt-get` 為 `Debian` 系，`dnf` 或 `yum` 為 `RedHat` 系
+
+        - `Debian` 系
+
+            ``` { .bash .no-copy }
+            bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant \
+              --branch debian \
+              --branch-codename bookworm
+            ```
+            > `--codename` 修正的是腳本對當前系統版本代號的判斷，`--branch-codename` 才是最終寫入軟體源的版本代號，兩者不要混用
+
+        - `RedHat` 系及其衍生發行版與特製系統等
+
+            ``` { .bash .no-copy }
+            bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant \
+              --branch centos \
+              --branch-version 9
+            ```
+
+        指定倉庫名時最好同時指定對應的版本代號或版本號，否則只指定其中一個時另一個參數會走腳本內建的判定邏輯，屆時可能會產生預期之外的問題，例如倉庫名和版本不匹配。
 
 - ### 指定 Docker Engine 安裝版本
 
-    指定安裝版本時會忽略 `是否安裝最新版本` 的命令選項，格式為 `主版.次版本.補丁版本`，例如 `28.4.1`。
+    指定安裝版本時會忽略 `是否安裝最新版本` 的命令選項，格式為 `主版本.次版本.補丁版本`，例如 `28.4.1`。
 
     ``` { .bash .no-copy }
     bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --designated-version 28.0.0
@@ -372,11 +395,11 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
 
             > `Red Hat Enterprise Linux` &nbsp; `CentOS` &nbsp; `Rocky Linux` &nbsp; `AlmaLinux` &nbsp; `Fedora` &nbsp; `openEuler` &nbsp; `OpenCloudOS` &nbsp; `Anolis OS`
 
-        未出現在該清單中的版本則不支援透過本腳本安裝，如果取得不到版本清單說明你目前的系統環境還沒有正確配置 Docker CE 軟體軟體源（執行腳本時不存在該問題）
+        未出現在該清單中的版本則不支援透過本腳本安裝，如果取得不到版本清單說明你目前的系統環境還沒有正確配置 Docker CE 軟體源（執行腳本時不存在該問題）
 
 - ### 國際化（I18n）
 
-    腳本提供多語言支持，目前內建 `简体中文`、`繁體中文`、`English` 共三種顯示語言，預設為 `简体中文`
+    腳本提供多語言支援，目前內建 `简体中文`、`繁體中文`、`English` 共三種顯示語言，預設為 `简体中文`
 
     - #### 指定語言
 
@@ -407,7 +430,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
 
     不透過交互完成安裝操作，至少需要使用以下命令選項來實現，建議熟悉後再使用
 
-    ``` { .bash .no-copy title="参考命令" }
+    ``` { .bash .no-copy title="參考命令" }
     bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant \
       --source mirror.example.com/docker-ce \
       --source-registry registry.hub.docker.com \
@@ -421,7 +444,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --help
 
 - ### 純淨模式
 
-    推出此功能是為了方便開發以及运维人員使用，啟用後會精簡腳本內容輸出，建議搭配其它指令選項無互動使用
+    推出此功能是為了方便開發以及運維人員使用，啟用後會精簡腳本內容輸出，建議搭配其它指令選項無互動使用
 
     ``` bash
     bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant --pure-mode
@@ -477,7 +500,7 @@ bash <(curl -sSL https://linuxmirrors.cn/docker-lite.sh)
 ```
 > 請熟悉本項目後再使用，不建議新手使用者使用
 
-- ## 最佳實踐
+## 最佳實踐
 
 ??? note "適用於企業產品部署以及 CI/CD 等自動化維運場景的程式碼範例（展開檢視）"
 

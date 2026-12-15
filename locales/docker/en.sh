@@ -15,6 +15,7 @@ MESSAGE_CONTENTS=(
     ['error.cmd.options.ceRepositoryVersion']='Docker CE mirror repository version'
     ['error.cmd.options.version']='version number'
     ['error.cmd.options.codename']='version codename'
+    ['error.cmd.options.branchCodename']='mirror repository version codename'
     ['error.cmd.options.boolean']=' true or false '
     ['error.cmd.options.protocol']=' http or https '
     ['error.cmd.options.needProtocol']=' Web protocol(http/https)'
@@ -25,7 +26,6 @@ MESSAGE_CONTENTS=(
     ['error.unknownSystem']='Unknown system'
     ['error.unsupportX86_32']='Docker Engine does not support installation on x86_32 architecture!'
     ['error.unknownArch']='Unknown system architecture: {}'
-    ['error.unsupportS390x']='Please refer to RHEL distribution announcement for s390x support'
     ['error.input']='Input error, {}!'
     ['error.needRoot']='Insufficient privileges, please run this script as root. Switch command: {}'
     ['error.sync']='{} failed. Please fix system software sources (package repositories) so the {} package manager is available!'
@@ -87,6 +87,7 @@ MESSAGE_CONTENTS=(
   --source                  Specify Docker CE mirror address (domain or IP)           address
   --source-registry         Specify Docker Registry mirror address (domain or IP)     address
   --branch                  Specify Docker CE mirror repository (path)                repo name
+  --branch-codename         Specify Docker CE mirror repository codename              codename
   --branch-version          Specify Docker CE mirror repository version               version
   --designated-version      Specify Docker Engine installation version                version
   --codename                Specify Debian-based OS codename                          codename

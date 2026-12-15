@@ -160,7 +160,6 @@ hide:
 
     Note: The specified Web protocol in the script is only for controlling the `Docker CE` software source. `Docker Registry` always uses the `HTTPS` protocol.
 
-
 !!! quote "Built-in Registry Mirrors"
 
     <div style="text-align: center" markdown>
@@ -208,6 +207,7 @@ Command options(name/meaning/value):
   --source                  Specify Docker CE mirror address (domain or IP)            address
   --source-registry         Specify Docker Registry mirror address (domain or IP)      address
   --branch                  Specify Docker CE mirror repository (path)                 repo name
+  --branch-codename         Specify Docker CE mirror repository codename               codename
   --branch-version          Specify Docker CE mirror repository version                version
   --designated-version      Specify Docker Engine installation version                 version
   --codename                Specify Debian-based OS codename                           codename
@@ -228,6 +228,7 @@ Command options(name/meaning/value):
 | `--source` | Specify `Docker CE` mirror address (domain or IP) | `address` |
 | `--source-registry` | Specify `Docker Registry` mirror address (domain or IP) | `address (separate multiple entries with commas)` |
 | `--branch` | Specify `Docker CE` mirror repository (path) | `repo name (see docs below)` |
+| `--branch-codename` | Specify `Docker CE` mirror repository codename | `codename` |
 | `--branch-version` | Specify `Docker CE` mirror repository version | `version (see docs below)` |
 | `--designated-version` | Specify `Docker Engine` installation version | `version (see docs below)` |
 | `--codename` | Specify `Debian-based` OS codename | `codename` |
@@ -242,7 +243,7 @@ Command options(name/meaning/value):
 | `--pure-mode` | Pure mode, minimal output | none |
 | `--help` | Show help menu | none |
 
-> Full source format: `< Web  protocol>://<source address (domain or IP)>/<repository path>`
+> Full source format: `<Web protocol>://<source address (domain or IP)>/<source repository (path)>`
 
 - ### Specify Registry Mirror Address
 
@@ -328,26 +329,48 @@ Command options(name/meaning/value):
     ```
     > Note: The address path must include the Docker CE mirror repository path, i.e., `docker-ce`.
 
-- ### Specify Docker CE Source Repository
+- ### Specify Docker CE Source Repository Configuration
 
-    The script will automatically detect this in most cases. Specify only if you have special requirements.
+    The script detects this automatically in most cases, so specify it only if you have special requirements. You can quickly understand what each option controls by comparing it against the URL structure of the software source:
 
-    ``` { .bash .no-copy }
-    bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en --branch centos
-    ```
-    > Repository names are fixed: [`alma`](https://download.docker.com/linux/alma/) [`centos`](https://download.docker.com/linux/centos/) [`debian`](https://download.docker.com/linux/debian/) [`fedora`](https://download.docker.com/linux/fedora/) [`oracle`](https://download.docker.com/linux/oracle/) [`raspbian`](https://download.docker.com/linux/raspbian/) [`rhel`](https://download.docker.com/linux/rhel/) [`rocky`](https://download.docker.com/linux/rocky/) [`sles`](https://download.docker.com/linux/sles/) [`static`](https://download.docker.com/linux/static/) [`ubuntu`](https://download.docker.com/linux/ubuntu/)  
-    > See [official installation docs](https://docs.docker.com/engine/install) and [Docker CE official repo](https://download.docker.com/linux) for details.
+    - `Debian`-based: `https://download.docker.com/linux/<repo>/dists/<codename>/stable/`
+    - `RedHat`-based: `https://download.docker.com/linux/<repo>/<version>/<arch>/stable/`
 
-    ``` { .bash .no-copy title="Can also specify the repository version number." }
-    bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en \
-      --branch centos \
-      --branch-version 9
-    ```
-    > This option can be used to control the compatibility of the installed software package (only applicable to Red Hat operating systems). For details, see the path name (positive integer) representing the version number in the corresponding repository directory.
+    | Part of the URL | Command option | Example |
+    | :-: | :-: | :-: |
+    | `<repo>` | `--branch` | `debian` |
+    | `<codename>` | `--branch-codename` | `bookworm` |
+    | `<version>` | `--branch-version` | `9` |
+
+    > Repository names are fixed: [`alma`](https://download.docker.com/linux/alma/) [`centos`](https://download.docker.com/linux/centos/) [`debian`](https://download.docker.com/linux/debian/) [`fedora`](https://download.docker.com/linux/fedora/) [`oracle`](https://download.docker.com/linux/oracle/) [`raspbian`](https://download.docker.com/linux/raspbian/) [`rhel`](https://download.docker.com/linux/rhel/) [`rocky`](https://download.docker.com/linux/rocky/) [`ubuntu`](https://download.docker.com/linux/ubuntu/)  
+    > See [official installation docs](https://docs.docker.com/engine/install) and [Docker CE official repo](https://download.docker.com/linux) for details. Repository names that are unavailable or not applicable to this script are not listed here.
+
+    - #### Specify the Repository Name and Version
+
+        > If you are not sure which family your system belongs to, check its package manager: `apt` and `apt-get` are Debian-based, `dnf` or `yum` are RedHat-based.
+
+        - `Debian`-based
+
+            ``` { .bash .no-copy }
+            bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en \
+              --branch debian \
+              --branch-codename bookworm
+            ```
+            > `--codename` corrects how the script detects the version codename of your system, while `--branch-codename` is the codename actually written to the software source, so do not mix them up.
+
+        - `RedHat`-based, its derivatives and specially built systems
+
+            ``` { .bash .no-copy }
+            bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en \
+              --branch centos \
+              --branch-version 9
+            ```
+
+        When you specify a repository name, also specify the matching codename or version. Otherwise the remaining value still falls back to the script's built-in detection, which may cause unexpected problems such as a mismatch between the repository name and its version.
 
 - ### Specify Docker Engine Installation Version
 
-    When specifying a version, the "install latest" option is ignored. Format: `major.minor.patch`, e.g., `28.4.1`.
+    When specifying a version, the `--install-latest` option is ignored. Format: `major.minor.patch`, e.g., `28.4.1`.
 
     ``` { .bash .no-copy }
     bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en --designated-version 28.0.0
@@ -393,11 +416,11 @@ Command options(name/meaning/value):
         It can also be used directly as a command option
 
         ``` bash
-        bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --zh-hant
+        bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en
         ```
         > `--en` `--en-us` `--zh` `--zh-cn` `--zh-hans` `--zh-hant`
 
-    - #### Select through interaction
+    - #### Select Through Interaction
 
         ``` bash
         bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --lang auto
@@ -421,7 +444,7 @@ Command options(name/meaning/value):
 
 - ### Pure Mode
 
-    This feature is introduced to facilitate the use of developers and operation and maintenance personnel. After it is enabled, the script content output will be simplified. It is recommended to use it with other command options without interaction.
+    This feature is designed for developers and operations engineers. Once enabled, the script output is streamlined, and it is recommended to combine it with other command options for unattended use.
 
     ``` bash
     bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --en --pure-mode
@@ -457,7 +480,7 @@ Command options(name/meaning/value):
 
         After uninstalling, simply rerun the script to install.
 
-- #### About unsupported operating systems
+- #### About Unsupported Operating Systems
 
     If it prompts that it is not supported, please use the system's own package management tool to install it. Because these packages are built and maintained by the Linux distribution's package maintainers and may have differences in configuration or are built from modified source code.
 

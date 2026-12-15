@@ -207,6 +207,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --help
   --source                  指定 Docker CE 软件源地址(域名或IP)        地址
   --source-registry         指定 Docker 镜像仓库地址(域名或IP)         地址
   --branch                  指定 Docker CE 软件源仓库(路径)            仓库名
+  --branch-codename         指定 Docker CE 软件源仓库版本代号           代号名称
   --branch-version          指定 Docker CE 软件源仓库版本              版本号
   --designated-version      指定 Docker Engine 安装版本                版本号
   --codename                指定 Debian 系操作系统的版本代号            代号名称
@@ -227,6 +228,7 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --help
 | `--source` | 指定 `Docker CE` 源地址(域名或IP) | `地址` |
 | `--source-registry` | 指定 `Docker` 镜像仓库地址(域名或IP) | `地址（多个用英文逗号分割）` |
 | `--branch` | 指定 `Docker CE` 软件源仓库(路径) | `仓库名（详见下方文档）` |
+| `--branch-codename` | 指定 `Docker CE` 软件源仓库版本代号 | `代号名称` |
 | `--branch-version` | 指定 `Docker CE` 软件源仓库版本 | `版本号（详见下方文档）` |
 | `--designated-version` | 指定 `Docker Engine` 安装版本 | `版本号（详见下方文档）` |
 | `--codename` | 指定 `Debian` 系操作系统的版本代号 | `代号名称` |
@@ -327,22 +329,44 @@ $ bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --help
     ```
     > 注意该地址路径需要包含镜像站的 Docker CE 软件源仓库路径即 `docker-ce`
 
-- ### 指定 Docker CE 软件源仓库
+- ### 指定 Docker CE 软件源仓库配置
 
-    脚本默认会自动判断一般无需指定，除非你有特殊需求
+    脚本默认会自动判断一般无需指定，除非你有特殊需求。你可以对照软件源的 URL 结构快速理解各个选项的作用
 
-    ``` { .bash .no-copy }
-    bash <(curl -sSL https://linuxmirrors.cn/docker.sh) --branch centos
-    ```
-    > 仓库名是固定的，目前只有 [`alma`](https://download.docker.com/linux/alma/) [`centos`](https://download.docker.com/linux/centos/) [`debian`](https://download.docker.com/linux/debian/) [`fedora`](https://download.docker.com/linux/fedora/) [`oracle`](https://download.docker.com/linux/oracle/) [`raspbian`](https://download.docker.com/linux/raspbian/) [`rhel`](https://download.docker.com/linux/rhel/) [`rocky`](https://download.docker.com/linux/rocky/) [`sles`](https://download.docker.com/linux/sles/) [`static`](https://download.docker.com/linux/static/) [`ubuntu`](https://download.docker.com/linux/ubuntu/) 这几个  
-    > 具体详见 [官方安装文档](https://docs.docker.com/engine/install) 和 [Docker CE 官方仓库](https://download.docker.com/linux)
+    - `Debian` 系：`https://download.docker.com/linux/<仓库名>/dists/<版本代号>/stable/`
+    - `RedHat` 系：`https://download.docker.com/linux/<仓库名>/<版本号>/<架构>/stable/`
 
-    ``` { .bash .no-copy title="还可以指定仓库版本号" }
-    bash <(curl -sSL https://linuxmirrors.cn/docker.sh) \
-      --branch centos \
-      --branch-version 9
-    ```
-    > 可以使用该选项来控制安装软件包的兼容性（仅适用于红帽系操作系统），具体详见对应仓库目录中代表版本号的路径名称（正整数）。
+    | URL 中的部分 | 对应命令选项 | 示例值 |
+    | :-: | :-: | :-: |
+    | `<仓库名>` | `--branch` | `debian` |
+    | `<版本代号>` | `--branch-codename` | `bookworm` |
+    | `<版本号>` | `--branch-version` | `9` |
+
+    > 仓库名是固定的，目前有 [`alma`](https://download.docker.com/linux/alma/) [`centos`](https://download.docker.com/linux/centos/) [`debian`](https://download.docker.com/linux/debian/) [`fedora`](https://download.docker.com/linux/fedora/) [`oracle`](https://download.docker.com/linux/oracle/) [`raspbian`](https://download.docker.com/linux/raspbian/) [`rhel`](https://download.docker.com/linux/rhel/) [`rocky`](https://download.docker.com/linux/rocky/) [`ubuntu`](https://download.docker.com/linux/ubuntu/)  
+    > 具体详见 [官方安装文档](https://docs.docker.com/engine/install) 和 [Docker CE 官方仓库](https://download.docker.com/linux)，不可用或不适用于本项目脚本的仓库名未列在此处
+
+    - #### 指定仓库名和版本
+
+        > 不确定自己的系统属于哪个系时可以通过包管理器区分，`apt` 和 `apt-get` 为 `Debian` 系，`dnf` 或 `yum` 为 `RedHat` 系
+
+        - `Debian` 系
+
+            ``` { .bash .no-copy }
+            bash <(curl -sSL https://linuxmirrors.cn/docker.sh) \
+              --branch debian \
+              --branch-codename bookworm
+            ```
+            > `--codename` 修正的是脚本对当前系统版本代号的判断，`--branch-codename` 才是最终写入软件源的版本代号，两者不要混用
+
+        - `RedHat` 系及其衍生发行版与特制系统等
+
+            ``` { .bash .no-copy }
+            bash <(curl -sSL https://linuxmirrors.cn/docker.sh) \
+              --branch centos \
+              --branch-version 9
+            ```
+
+        指定仓库名时最好同时指定对应的版本代号或版本号，否则只指定其中一个时另一个参数会走脚本内置的判定逻辑，届时可能会产生预料之外的问题比如仓库名和版本不匹配。
 
 - ### 指定 Docker Engine 安装版本
 
