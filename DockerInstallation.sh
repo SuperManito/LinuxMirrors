@@ -157,6 +157,7 @@ Dir_AptAdditionalSources=/etc/apt/sources.list.d
 Dir_YumRepos=/etc/yum.repos.d
 File_DebianSources=$Dir_AptAdditionalSources/debian.sources
 File_UbuntuSources=$Dir_AptAdditionalSources/ubuntu.sources
+File_LinuxMintSources=$Dir_AptAdditionalSources/official-package-repositories.sources
 
 ## 定义 Docker 相关变量
 Dir_Docker=/etc/docker
@@ -658,6 +659,14 @@ function collect_system_info() {
             if [[ "${SYSTEM_VERSION_ID_MAJOR}" && "${SYSTEM_VERSION_ID_MAJOR}" -ge 24 ]]; then
                 USE_DEB822_FORMAT="true"
             elif [ -f "${File_UbuntuSources}" ]; then
+                USE_DEB822_FORMAT="true"
+            fi
+        fi
+        if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_LINUX_MINT}" ]]; then
+            ## 是否使用 DEB822 格式
+            if [[ "${SYSTEM_VERSION_ID_MAJOR}" && "${SYSTEM_VERSION_ID_MAJOR}" -ge 27 ]]; then
+                USE_DEB822_FORMAT="true"
+            elif [ -f "${File_LinuxMintSources}" ]; then
                 USE_DEB822_FORMAT="true"
             fi
         fi

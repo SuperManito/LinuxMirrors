@@ -1,6 +1,6 @@
 #!/bin/bash
 ## Author: SuperManito
-## Modified: 2026-12-15
+## Modified: 2026-12-24
 ## License: MIT
 ## GitHub: https://github.com/SuperManito/LinuxMirrors
 ## Website: https://linuxmirrors.cn
@@ -96,6 +96,8 @@ File_ProxmoxCephSources=$Dir_AptAdditionalSources/ceph.sources
 File_ProxmoxCephSourcesBackup=$File_ProxmoxCephSources.bak
 File_LinuxMintSourceList=$Dir_AptAdditionalSources/official-package-repositories.list
 File_LinuxMintSourceListBackup=$File_LinuxMintSourceList.bak
+File_LinuxMintSources=$Dir_AptAdditionalSources/official-package-repositories.sources
+File_LinuxMintSourcesBackup=$File_LinuxMintSources.bak
 File_RaspberryPiSourceList=$Dir_AptAdditionalSources/raspi.list
 File_RaspberryPiSourceListBackup=$File_RaspberryPiSourceList.bak
 File_PacmanMirrorList=/etc/pacman.d/mirrorlist
@@ -573,6 +575,12 @@ function collect_system_info() {
                 USE_DEB822_FORMAT="true"
             fi
         fi
+        if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_LINUX_MINT}" ]]; then
+            ## 是否使用 DEB822 格式
+            if [[ "${SYSTEM_VERSION_ID_MAJOR}" && "${SYSTEM_VERSION_ID_MAJOR}" -ge 27 ]]; then
+                USE_DEB822_FORMAT="true"
+            fi
+        fi
         ;;
     "${SYSTEM_REDHAT}")
         SYSTEM_JUDGMENT="$(awk '{printf $1}' $File_RedHatRelease)"
@@ -619,7 +627,7 @@ function collect_system_info() {
                 is_supported="false"
             fi
         else
-            if [[ ! "${SYSTEM_VERSION_ID_MAJOR}" =~ ^(19|2[0-2])$ ]]; then
+            if [[ ! "${SYSTEM_VERSION_ID_MAJOR}" =~ ^(19|2[0-7])$ ]]; then
                 is_supported="false"
             fi
         fi
@@ -1021,7 +1029,11 @@ function backup_original_mirrors() {
             fi
             # Linux Mint
             if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_LINUX_MINT}" ]]; then
-                backup_file $File_LinuxMintSourceList $File_LinuxMintSourceListBackup "official-package-repositories.list"
+                if [ -s "${File_LinuxMintSources}" ]; then
+                    backup_file $File_LinuxMintSources $File_LinuxMintSourcesBackup "official-package-repositories.sources"
+                    USE_DEB822_FORMAT="true"
+                fi
+                [ -s "${File_LinuxMintSourceList}" ] && backup_file $File_LinuxMintSourceList $File_LinuxMintSourceListBackup "official-package-repositories.list"
             fi
             # Raspberry Pi OS
             if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_RASPBERRY_PI_OS}" ]]; then
@@ -1094,7 +1106,7 @@ function remove_original_mirrors() {
             [ -s "${File_AptSourceList}" ] && clear_file $File_AptSourceList
         fi
         ## 解决软件源冲突
-        if [[ "${USE_DEB822_FORMAT}" == "true" ]] && [ -s "${File_AptSourceList}" ]; then
+        if [[ "${USE_DEB822_FORMAT}" == "true" ]] && [[ "${SYSTEM_JUDGMENT}" != "${SYSTEM_LINUX_MINT}" ]] && [ -s "${File_AptSourceList}" ]; then
             if [[ "${SOURCE_BRANCH}" ]]; then
                 sed -e "/^deb\(-src\)\? http.*\/${SOURCE_BRANCH}/d" \
                     -e "/^#[[:space:]]*deb\(-src\)\? http.*\/${SOURCE_BRANCH}/d" \
@@ -1116,7 +1128,14 @@ function remove_original_mirrors() {
             fi
         fi
         # Linux Mint
-        [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_LINUX_MINT}" ]] && clear_file $File_LinuxMintSourceList
+        if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_LINUX_MINT}" ]]; then
+            if [ -s "${File_LinuxMintSources}" ]; then
+                clear_file $File_LinuxMintSources
+                USE_DEB822_FORMAT="true"
+                rm -rf $File_LinuxMintSourceList
+            fi
+            [ -f "${File_LinuxMintSourceList}" ] && clear_file $File_LinuxMintSourceList
+        fi
         # Raspberry Pi OS
         [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_RASPBERRY_PI_OS}" ]] && clear_file $File_RaspberryPiSourceList
         ;;
@@ -1317,7 +1336,11 @@ function change_mirrors_main() {
                 fi
                 # Linux Mint
                 if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_LINUX_MINT}" ]]; then
-                    diff_file $File_LinuxMintSourceListBackup $File_LinuxMintSourceList
+                    if [[ "${USE_DEB822_FORMAT}" == "true" ]]; then
+                        diff_file $File_LinuxMintSourcesBackup $File_LinuxMintSources
+                    else
+                        diff_file $File_LinuxMintSourceListBackup $File_LinuxMintSourceList
+                    fi
                 fi
                 # Raspberry Pi OS
                 if [[ "${SYSTEM_JUDGMENT}" == "${SYSTEM_RASPBERRY_PI_OS}" ]]; then
@@ -1652,7 +1675,7 @@ $(gen_deb "${1}" "${2}-security" "${3}")"
 URIs: ${WEB_PROTOCOL}://${2}/
 Suites: ${3}
 Components: ${4}
-Signed-By: /usr/share/keyrings/${_DEB22_ARCHIVE_KEYRING:-"${SYSTEM_JUDGMENT,,}-archive-keyring.gpg"}"
+Signed-By: ${_DEB822_SIGNED_BY:-"/usr/share/keyrings/${SYSTEM_JUDGMENT,,}-archive-keyring.gpg"}"
     }
     function gen_deb822() {
         echo "$(_template_deb822 "deb" "${1}" "${2}" "${3}")
@@ -1932,10 +1955,20 @@ $(gen_deb "${source_address}" "${SYSTEM_VERSION_CODENAME}" "${repo_components}")
             SOURCE_BRANCH="" # 官方源无分支
             source_address="${SOURCE}"
         fi
-        apt_source_file="${File_LinuxMintSourceList}"
-        apt_source_content="${deb_src_disabled_tips}
+        _DEB822_SIGNED_BY="/etc/apt/trusted.gpg.d/linuxmint-keyring.gpg"
+        if [[ "${USE_DEB822_FORMAT}" == "true" ]]; then
+            apt_source_file="${File_LinuxMintSources}"
+            apt_source_content="${deb_src_disabled_tips}
+$(gen_deb822_unsrc "${source_address}" "${SYSTEM_VERSION_CODENAME}" "${repo_components}")
+"
+        else
+            apt_source_file="${File_LinuxMintSourceList}"
+            apt_source_content="${deb_src_disabled_tips}
 $(gen_deb_unsrc "${source_address}" "${SYSTEM_VERSION_CODENAME}" "${repo_components}")
-" # 注：此处空行用于隔开两种软件源内容
+"
+        fi
+        _DEB822_SIGNED_BY=""
+        # 注：此处空行用于隔开两种软件源内容
         write_apt_source
 
         # 底层系统软件源
@@ -1959,9 +1992,18 @@ $(gen_deb_unsrc "${source_address}" "${SYSTEM_VERSION_CODENAME}" "${repo_compone
             fi
             source_security_address="${SOURCE_SECURITY:-${SOURCE_BASE_SYSTEM:-${source_security_host}}}/${SOURCE_SECURITY_BRANCH:-${source_security_branch}}"
             # 写入源文件
-            apt_source_file="${File_LinuxMintSourceList}"
-            apt_source_content="$(gen_debian_deb "${source_address}" "${base_system_codename}" "${repo_components}")
+            if [[ "${USE_DEB822_FORMAT}" == "true" ]]; then
+                _DEB822_SIGNED_BY="/usr/share/keyrings/debian-archive-keyring.gpg"
+                apt_source_file="${File_LinuxMintSources}"
+                apt_source_content="$(gen_debian_deb822 "${source_address}" "${base_system_codename}" "${repo_components}")
+
+$(gen_debian_deb822_security "${source_security_address}" "${base_system_codename}" "${repo_components}")"
+                _DEB822_SIGNED_BY=""
+            else
+                apt_source_file="${File_LinuxMintSourceList}"
+                apt_source_content="$(gen_debian_deb "${source_address}" "${base_system_codename}" "${repo_components}")
 $(gen_debian_deb_security "${source_security_address}" "${base_system_codename}" "${repo_components}")"
+            fi
             write_apt_source
         else
             ## Ubuntu 版
@@ -1984,9 +2026,18 @@ $(gen_debian_deb_security "${source_security_address}" "${base_system_codename}"
             # 安全更新源
             source_security_address="${SOURCE_SECURITY:-${SOURCE_BASE_SYSTEM:-${source_security_host}}}/${SOURCE_BASE_SYSTEM_BRANCH:-${base_system_branch}}"
             # 写入源文件
-            apt_source_file="${File_LinuxMintSourceList}"
-            apt_source_content="$(gen_ubuntu_deb "${source_address}" "${base_system_codename}" "${repo_components}")
+            if [[ "${USE_DEB822_FORMAT}" == "true" ]]; then
+                _DEB822_SIGNED_BY="/usr/share/keyrings/ubuntu-archive-keyring.gpg"
+                apt_source_file="${File_LinuxMintSources}"
+                apt_source_content="$(gen_ubuntu_deb822 "${source_address}" "${base_system_codename}" "${repo_components}")
+
+$(gen_deb822_security "${source_security_address}" "${base_system_codename}" "${repo_components}")"
+                _DEB822_SIGNED_BY=""
+            else
+                apt_source_file="${File_LinuxMintSourceList}"
+                apt_source_content="$(gen_ubuntu_deb "${source_address}" "${base_system_codename}" "${repo_components}")
 $(gen_deb_security "${source_security_address}" "${base_system_codename}" "${repo_components}")"
+            fi
             write_apt_source
         fi
         ;;
@@ -2074,7 +2125,7 @@ $(gen_deb "${source_address}" "${base_system_codename}" "${repo_components}")"
             source_address="${SOURCE}/proxmox"
         fi
         if [[ "${USE_DEB822_FORMAT}" == "true" ]]; then
-            _DEB22_ARCHIVE_KEYRING="proxmox-archive-keyring.gpg"
+            _DEB822_SIGNED_BY="/usr/share/keyrings/proxmox-archive-keyring.gpg"
             apt_source_file="${File_ProxmoxSources}"
             apt_source_content="$(gen_deb822_unsrc "${source_address}/debian/pve" "${SYSTEM_VERSION_CODENAME}" "pve-no-subscription")"
             write_apt_source
@@ -2085,7 +2136,7 @@ $(gen_deb "${source_address}" "${base_system_codename}" "${repo_components}")"
                 apt_source_content="$(gen_deb822_unsrc "${source_address}/debian/ceph-${ceph_codename}" "${SYSTEM_VERSION_CODENAME}" "no-subscription")"
                 write_apt_source
             fi
-            _DEB22_ARCHIVE_KEYRING=""
+            _DEB822_SIGNED_BY=""
         else
             apt_source_file="${File_ProxmoxSourceList}"
             apt_source_content="$(gen_deb_unsrc "${source_address}/debian/pve" "${SYSTEM_VERSION_CODENAME}" "pve-no-subscription")"

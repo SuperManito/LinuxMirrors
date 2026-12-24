@@ -6,6 +6,10 @@ search:
   exclude: true
 ---
 
+### `2026-12-24`
+
+  * 适配 Linux Mint 27
+
 ### `2026-12-07`
 
   * 适配 Fedora 45

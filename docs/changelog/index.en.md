@@ -6,6 +6,10 @@ search:
   exclude: true
 ---
 
+### `2026-12-24`
+
+  * Added for Linux Mint 27
+
 ### `2026-12-07`
 
   * Added for Fedora 45

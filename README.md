@@ -39,7 +39,7 @@
     </tr>
     <tr>
         <td><a href="https://linuxmint.com" target="_blank" rel="noopener noreferrer"><sub><img src="/docs/assets/images/icon/linux-mint.svg" alt="Linux Mint" width="16" height="16"></sub></a>&nbsp;Linux Mint</td>
-        <td align="center">17 ~ 22 / LMDE 2 ~ 7</td>
+        <td align="center">17 ~ 27 / LMDE 2 ~ 7</td>
     </tr>
     <tr>
         <td><a href="https://www.deepin.org" target="_blank" rel="noopener noreferrer"><sub><img src="/docs/assets/images/icon/deepin.png" alt="Deepin" width="16" height="16"></sub></a>&nbsp;Deepin（深度）</td>
